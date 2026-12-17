@@ -148,3 +148,24 @@
     overflow-x: auto;
     overflow-y: hidden;
 }
+
+/* Keep paired paper figures side by side, and stack them on narrow screens. */
+.blog-post figure.figure-half {
+    display: inline-block;
+    width: calc(50% - 1rem);
+    margin: 1.5em 0;
+    vertical-align: top;
+}
+.blog-post figure.figure-half + figure.figure-half {
+    margin-inline-start: 1rem;
+}
+@media (max-width: 600px) {
+    .blog-post figure.figure-half {
+        display: block;
+        width: 100%;
+        margin: 1.5em 0;
+    }
+    .blog-post figure.figure-half + figure.figure-half {
+        margin-inline-start: 0;
+    }
+}
