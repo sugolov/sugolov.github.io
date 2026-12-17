@@ -1,17 +1,27 @@
 #!/usr/bin/env python3
-import os
+from datetime import date as Date
+from html import escape
 import re
 from pathlib import Path
 
 
-posts = []
+posts = [
+    {
+        'title': 'Multiscale Matrix Decompositions',
+        'date': '2025-04-18',
+        'href': '../files/mat1850.pdf',
+    },
+    # {
+    #     'title': 'Geometry Adaptive Representations in Diffusion Models',
+    #     'date': '2025-04-20',
+    #     'href': '../files/mat1525.pdf',
+    # },
+]
 md_dir = Path("md")
 placeholder_dir = Path("md/placeholder")
 
-def format_date(date):
-    out, L = "", date.split("-")
-    for s in L: out = out + str(s)
-    return out
+def format_date(value):
+    return Date.fromisoformat(value).strftime("%d %b, %Y")
 
 
 md_files = list(md_dir.glob("*.md")) + list(placeholder_dir.glob("*.md"))
@@ -31,12 +41,12 @@ for f in md_files:
     
     if title and date and blog_tag:
         t = title.group(1).strip().strip('"').strip("'")
-        d = date.group(1).strip()
+        d = date.group(1).strip().strip('"').strip("'")
         tag = blog_tag.group(1).strip().strip('"').strip("'")
         posts.append({
             'title': t,
             'date': d,
-            'file': tag
+            'href': f'posts/{tag}/'
         })
 
 # Sort by date, newest first
@@ -44,16 +54,17 @@ posts.sort(key=lambda x: x['date'], reverse=True)
 
 # Output markdown
 for p in posts:
-    print(f"- [{p['date']}] [{p['title']}](posts/{p['file']})")
+    print(f"- [{p['date']}] [{p['title']}]({p['href']})")
 
-html = """<div class="blog-section">
-<h2>posts</h2>
-<ul class="post-list">
-"""
+html = '<ul class="post-list">\n'
 for p in posts:
-    html += f'  <li class="post-item"><span class="date">{p["date"]}</span><a class="post-link" href="posts/{p["file"]}">{p["title"]}</a></li>\n'
+    html += (
+        f'  <li class="post-item"><time class="date" datetime="{escape(p["date"], quote=True)}">'
+        f'{format_date(p["date"])}</time>'
+        f'<a class="post-link" href="{escape(p["href"], quote=True)}">'
+        f'{escape(p["title"])}</a></li>\n'
+    )
 
-html += """</ul>
-</div>"""
+html += "</ul>"
 
 Path("index_list.html").write_text(html + "\n")

@@ -8,10 +8,9 @@ for f in md/*.md; do
     exit 1
   fi
   mkdir -p "posts/$tag"
-  pandoc "$f" -s --css=../../../styles.css --css=../../blog.css --toc -N --toc-depth 3 -H template/meta_jepax.html -B ../template/nav.html --mathjax -o "posts/$tag/index.html"
+  pandoc "$f" -s --css=../../../styles.css --css=../../blog.css --toc -N --toc-depth 3 -H template/meta_jepax.html --mathjax -o "posts/$tag/index.html"
 done
 
 # Step 2: built the list of posts
 python3 make.py
 cat index_header.html index_list.html index_footer.html > index.html
-python3 ../scripts/build_home_blog.py

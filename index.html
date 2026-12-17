@@ -13,43 +13,38 @@ gtag('config', 'G-G6RZ52LK6H');
 <title>sugolov.github.io</title>
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
-<div class="header intro-header">
-<div class="content">
-<h1>Anton Sugolov</h1>
-<span class="email">anton.sugolov[at]gmail[dot]com</span>
-</div>
-<!-- <img src="files/profile3.png" alt="me" class="headshot"> -->
-</div>
+<body class="home-page">
+<div class="home-content">
+<header class="site-header">
+<h1><a class="site-title" href="./">Anton Sugolov</a></h1>
+<nav aria-label="Main navigation">
+  <a href="./" aria-current="page">Home</a>
+  <a href="blog/">Blog</a>
+  <a href="https://github.com/sugolov">GitHub</a>
+  <a href="https://x.com/suganton">X</a>
+  <a href="https://scholar.google.com/citations?user=LSobBYoAAAAJ">Scholar</a>
+</nav>
+</header>
 
-<div class="header bio-header">
-<img src="files/profile.png" alt="Anton Sugolov" width="250">
-<div class="section bio-copy">
+<img class="home-photo" src="files/profile.png" alt="Anton Sugolov" width="250">
+
+<main class="bio-copy">
 <p>
 
-Currently a research engineer working on post-training at Baseten. Before that, I did a Math Master's at the University of Toronto.
+Currently a research engineer at <a href="https://docs.baseten.co/loops/overview?_gl=1">Baseten</a>, where I make post-training faster and numerically correct.
+<br><br>
+Previously, I worked at a certain probabilistic chip company on MCMC and bizarre formulations of neural networks in JAX/Equinox.
+<br><br>
+Before that, I completed a Math Master's at the University of Toronto supervised by <a href="https://sites.google.com/view/vardan-papyan/home">Vardan Papyan</a>.
+We studied <a href="coupling/">Jacobian coupling across LLM layers</a>.
 </p>
 <p>
-  I'm interested in applied math, training big models, and figuring out why loss doesn't go down.
-
+ Email me at anton dot sugolov at gmail dot com
 </p>
-<p>
-  Let's chat about anything, email me!
-</p>
-<ul>
-  <li><a href="https://github.com/sugolov">Github</a></li>
-  <li><a href="https://twitter.com/suganton">Twitter</a></li>
-  <li><a href="https://scholar.google.com/citations?user=LSobBYoAAAAJ">Google Scholar</a></li>
-</ul>
-</div>
-</div>
 
-<div class="home-section-toggle" aria-label="Homepage sections">
-  <button class="home-toggle is-active" type="button" data-panel="projects" aria-controls="home-projects" aria-expanded="true">Projects</button>
-  <button class="home-toggle" type="button" data-panel="blog" aria-controls="home-blog" aria-expanded="false">Blog</button>
-</div>
-
-<section id="home-projects" class="home-panel is-active">
+<!--
+<section aria-labelledby="projects-heading">
+<h2 id="projects-heading">Projects</h2>
 <div class="project-card">
   <div class="project-thumb">
     <a href="https://arxiv.org/abs/2606.30813">
@@ -107,54 +102,10 @@ Improved Optimization</a>
   </div>
 </div>
 </section>
+-->
 
-<section id="home-blog" class="home-panel" hidden>
-  <!-- BLOG_DROPDOWN_START -->
-  <div class="blog-section home-blog-section">
-  <h2>Posts</h2>
-  <ul class="post-list">
-    <li class="post-item"><span class="date">2026-02-11</span><a class="post-link" href="blog/posts/jepax">jepax v0: an implementation of IJEPA training in JAX/Equinox</a></li>
-  </ul>
-  </div>
-
-  <div class="blog-section home-blog-section">
-  <h2>Notes</h2>
-  <ul class="list-items">
-    <li class="list-item">
-      <span class="date">2025-04</span>
-      <a href="files/mat1850.pdf" class="link">Multiscale Matrix Decompositions</a>
-    </li>
-    <li class="list-item">
-      <span class="date">2025-04</span>
-      <a href="files/mat1525.pdf" class="link">Geometry Adaptive Representations in Diffusion Models</a>
-    </li>
-  </ul>
-  </div>
-  <!-- BLOG_DROPDOWN_END -->
-</section>
-
-<script>
-const homeToggles = document.querySelectorAll('.home-toggle');
-const homePanels = document.querySelectorAll('.home-panel');
-
-homeToggles.forEach((toggle) => {
-  toggle.addEventListener('click', () => {
-    const target = toggle.dataset.panel;
-
-    homeToggles.forEach((button) => {
-      const isActive = button.dataset.panel === target;
-      button.classList.toggle('is-active', isActive);
-      button.setAttribute('aria-expanded', String(isActive));
-    });
-
-    homePanels.forEach((panel) => {
-      const isActive = panel.id === `home-${target}`;
-      panel.classList.toggle('is-active', isActive);
-      panel.hidden = !isActive;
-    });
-  });
-});
-</script>
+</main>
+</div>
 
 </body>
 </html>
