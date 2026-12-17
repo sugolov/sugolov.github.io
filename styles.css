@@ -1,4 +1,5 @@
 /* Base */
+html { scrollbar-gutter: stable; }
 body {
     max-width: 800px;
     margin: 0 auto;
@@ -329,11 +330,6 @@ a:focus-visible {
 }
 
 /* Blog index */
-.blog-tagline {
-    margin: 0.4rem 0 0;
-    color: #999;
-}
-
 .blog-index {
     max-width: 800px;
     color: #222;
@@ -463,3 +459,43 @@ a:focus-visible {
         height: 160px;
     }
 }
+
+/* Plain tag links share the same layout on indexes, articles, and static pages. */
+.tag-filter,
+.post-tags {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.35rem 0.85rem;
+}
+.tag-filter {
+    margin-top: 1rem;
+    font-size: 0.85rem;
+}
+.post-tags {
+    margin-top: 0.3rem;
+    color: #777;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+.post-tags a,
+.blog-post .post-tags a {
+    color: inherit;
+    text-decoration: none;
+}
+.post-tags a:hover,
+.blog-post .post-tags a:hover {
+    text-decoration: underline;
+}
+.article-meta .post-tags {
+    justify-content: center;
+    margin-top: 0.75rem;
+}
+.tag-filter a[aria-current="page"] {
+    color: #333;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+.tag-index { padding-left: 1.2rem; }
+.tag-index span,
+.empty-posts { color: #777; }

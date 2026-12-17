@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Multiscale Matrix Decomposition — Anton Sugolov</title>
 <link rel="canonical" href="https://sugolov.github.io/blog/posts/multiscale-matrix-decomposition/">
-<link rel="stylesheet" href="/styles.css?v=c7f69caa253edff24f3ec646fb5bb3d5">
+<link rel="stylesheet" href="/styles.css?v=a49ad6fa699fdc9bdff7f37a03b7c787">
 <link rel="stylesheet" href="/blog/blog.css?v=e48b6a0e26678718b6a2b101aa8b8d26">
 <meta property="og:title" content="Multiscale Matrix Decomposition">
 <meta property="og:type" content="article">
@@ -49,6 +49,10 @@ gtag('config', 'G-G6RZ52LK6H');
 <h1 class="post-title">Multiscale Matrix Decomposition</h1>
 <p class="author">Anton Sugolov</p>
 <p class="post-date"><time datetime="2025-04-18">18 Apr. 2025</time></p>
+<div class="post-tags" aria-label="Tags">
+  <a href="/tags/math/" rel="tag">math</a>
+</div>
+
 </header>
 <main>
 
@@ -136,16 +140,17 @@ To fit a multiscale decomposition, we set up an appropriate convex problem whose
 \]
 </div><p>typically <span class="math inline">\(\lambda_i \sim \sqrt{m_i} &#43; \sqrt{n_i} &#43; \sqrt{\log(MN / \max\{m_i,n_i\})}\)</span> where this heuristic follows from optimal values for Gaussian random matrices <a href="/blog/posts/multiscale-matrix-decomposition/#ref-Bandeira_2016">[1]</a>.<br>
 <strong>Minimization objective.</strong> We formulate the problem with the alternating direction method of multipliers, by writing a separable objective with an equality constraint. For the <span class="math inline">\(L\)</span> scales corresponding to the block partitions of <span class="math inline">\(Y\)</span>:\</p>
-<p>$$
-\begin{aligned}</p>
-<pre><code>\text{min}_{X_1, \ldots, X_L, Z_1, \ldots, Z_L}
-&amp;\quad  I\left\{Y = \sum_{i=1}^L X_i\right\}+\sum_{i=1}^{L}  \lambda_i \left\lVert Z_i\right\rVert_{(i)} \tag{\star}
-</code></pre>
-<p id="OBJ">\  \text{ subject to }
-&amp;\quad X_i = Z_i
+<div class="math-block" id="OBJ">
+\[
+\begin{aligned}
+    \text{min}_{X_1, \ldots, X_L, Z_1, \ldots, Z_L}
+    &amp;\quad  I\left\{Y = \sum_{i=1}^L X_i\right\}&#43;\sum_{i=1}^{L}  \lambda_i \left\lVert Z_i\right\rVert_{(i)}
+\\  \text{ subject to }
+    &amp;\quad X_i = Z_i
 \end{aligned}
-$$</p>
-<p>where <span class="math inline">\(I\)</span> represents the (inverse) indicator function and <span class="math inline">\(\lambda_i\)</span> follows the initialization of Equation <a href="/blog/posts/multiscale-matrix-decomposition/#convex_problem">3</a>.</p>
+\tag{$\star$}
+\]
+</div><p>where <span class="math inline">\(I\)</span> represents the (inverse) indicator function and <span class="math inline">\(\lambda_i\)</span> follows the initialization of Equation <a href="/blog/posts/multiscale-matrix-decomposition/#convex_problem">3</a>.</p>
 <p id="thm:guarantee"><strong>Theorem 1.</strong> Consider the vector space of matrices with the same block-wise row space as the scale <span class="math inline">\(X_i\)</span>:</p>
 <div class="math-block">
 \[
@@ -163,16 +168,16 @@ T_i = \left\{ \sum_{b \in P_i} R_b^{\top} \left(U_b X_b^{\top} &#43; Y_b V_b^{\t
 <ol>
 <li>
 <p>The <strong>method of dual ascent</strong> for convex differentiable <span class="math inline">\(f\)</span> (p. 529, Gallier Quaintance Vol. II) is posed as</p>
-<p>$$
-\begin{aligned}</p>
-<pre><code>\text{min}_{x}
-\,  f(x) \quad  \text{ subject to }
-\quad Ax  = b
-</code></pre>
-<p id="eqn:default_convex">\end{aligned}
-\tag{4}
-$$</p>
-<p>The associated Lagrangian is then <span class="math inline">\(L(x,\lambda) = f(x) &#43; \lambda^T(Ax-b)\)</span>. By defining the <strong>convex conjugate</strong> <span class="math inline">\(f^*(y) = \sup_{x \in U} (y^Tx - f(x)),\, y\in \mathbb{R}^n\)</span>, the dual formulation gives a unique <span class="math inline">\(\lambda \in \mathbb{R}^m\)</span> and <span class="math inline">\(x_\lambda \in \mathbb{R}^n\)</span> with</p>
+<div class="math-block" id="eqn:default_convex">
+\[
+    \begin{aligned}
+        \text{min}_{x}
+        \,  f(x) \quad  \text{ subject to }
+        \quad Ax  = b
+    \end{aligned}
+    \tag{4}
+    \]
+</div><p>The associated Lagrangian is then <span class="math inline">\(L(x,\lambda) = f(x) &#43; \lambda^T(Ax-b)\)</span>. By defining the <strong>convex conjugate</strong> <span class="math inline">\(f^*(y) = \sup_{x \in U} (y^Tx - f(x)),\, y\in \mathbb{R}^n\)</span>, the dual formulation gives a unique <span class="math inline">\(\lambda \in \mathbb{R}^m\)</span> and <span class="math inline">\(x_\lambda \in \mathbb{R}^n\)</span> with</p>
 <div class="math-block">
 \[
     G(\lambda) = L(x_\lambda, \lambda) = \inf_{x \in \mathbb{R}^n} L(x, \lambda)
@@ -205,16 +210,17 @@ $$</p>
 </li>
 <li>
 <p>The <strong>alternating direction method of multipliers</strong> was proposed by Boyd et al. <a href="/blog/posts/multiscale-matrix-decomposition/#ref-boyd_2011">[3]</a> for separable optimization objectives subject to an equality constraint</p>
-<p>$$
-\begin{aligned}</p>
-<pre><code>\text{min}_{x,z}
-&amp;\quad  f(x) + g(z) \tag{\star}
-</code></pre>
-<p id="obj_admm">\ \text{ subject to }
-&amp;\quad Ax + Bz = c
-\end{aligned}
-$$</p>
-<p>where <span class="math inline">\(f,g\)</span> are convex, <span class="math inline">\(x \in \mathbb{R}^n\)</span>, <span class="math inline">\(z \in \mathbb{R}^m\)</span>, <span class="math inline">\(c \in \mathbb{R}^p\)</span>, and <span class="math inline">\(A \in \mathbb{R}^{p \times n}, B \in \mathbb{R}^{p \times m}\)</span>. The problem can be formulated similarly to the method of multipliers (p. 533, Gallier Quaintance Vol. II), where the constraint is enforced with an augmented Lagrangian</p>
+<div class="math-block" id="obj_admm">
+\[
+    \begin{aligned}
+        \text{min}_{x,z}
+        &amp;\quad  f(x) &#43; g(z)
+     \\ \text{ subject to }
+        &amp;\quad Ax &#43; Bz = c
+    \end{aligned}
+    \tag{$\star$}
+    \]
+</div><p>where <span class="math inline">\(f,g\)</span> are convex, <span class="math inline">\(x \in \mathbb{R}^n\)</span>, <span class="math inline">\(z \in \mathbb{R}^m\)</span>, <span class="math inline">\(c \in \mathbb{R}^p\)</span>, and <span class="math inline">\(A \in \mathbb{R}^{p \times n}, B \in \mathbb{R}^{p \times m}\)</span>. The problem can be formulated similarly to the method of multipliers (p. 533, Gallier Quaintance Vol. II), where the constraint is enforced with an augmented Lagrangian</p>
 <div class="math-block">
 \[
     L_\rho(x,z,u) = f(x) &#43; g(z) &#43; u^T(Ax &#43;Bz - c) &#43; \frac\rho2 \left\lVert Ax &#43; Bz - c\right\rVert_2^2
