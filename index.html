@@ -1,6 +1,20 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Anton Sugolov</title>
+<link rel="canonical" href="https://sugolov.github.io/">
+<link rel="stylesheet" href="/styles.css?v=c7f69caa253edff24f3ec646fb5bb3d5">
+<link rel="stylesheet" href="/blog/blog.css?v=a4dda89ca5efc5ed30c6222c56353499">
+<meta property="og:title" content="Anton Sugolov">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://sugolov.github.io/">
+
+
+
+
+
 <script async src="https://www.googletagmanager.com/gtag/js?id=G-G6RZ52LK6H"></script>
 <script>
 window.dataLayer = window.dataLayer || [];
@@ -8,104 +22,42 @@ function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());
 gtag('config', 'G-G6RZ52LK6H');
 </script>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>sugolov.github.io</title>
-<link rel="stylesheet" href="styles.css">
+
+
+
+	<meta name="generator" content="Hugo 0.172.3">
 </head>
-<body class="home-page">
+<body class="themed-page home-page">
+<div class="site-shell">
+
 <div class="home-content">
 <header class="site-header">
-<h1><a class="site-title" href="./">Anton Sugolov</a></h1>
+<h1><a class="site-title" href="/">Anton Sugolov</a></h1>
 <nav aria-label="Main navigation">
-  <a href="./" aria-current="page">Home</a>
-  <a href="blog/">Blog</a>
+
+  <a href="/">Home</a>
+
+  <a href="/blog/">Blog</a>
+
   <a href="https://github.com/sugolov">GitHub</a>
+
   <a href="https://x.com/suganton">X</a>
+
   <a href="https://scholar.google.com/citations?user=LSobBYoAAAAJ">Scholar</a>
+
 </nav>
 </header>
-
-<img class="home-photo" src="files/profile.png" alt="Anton Sugolov" width="250">
-
+<img class="home-photo" src="/files/profile.png" alt="Anton Sugolov" width="250">
 <main class="bio-copy">
-<p>
+<p>Currently a research engineer at <a href="https://docs.baseten.co/loops/overview?_gl=1">Baseten</a>, where I make post-training faster and numerically correct.</p>
+<p>Previously, I worked on MCMC and bizarre formulations of neural networks in JAX/Equinox at a certain probabilistic chip company.</p>
+<p>Before that, I completed a Math Master&rsquo;s at the University of Toronto supervised by <a href="https://sites.google.com/view/vardan-papyan/home">Vardan Papyan</a>. We studied <a href="coupling/">Jacobian coupling across LLM layers</a>.</p>
+<p>My email is first dot last at gmail.</p>
 
-Currently a research engineer at <a href="https://docs.baseten.co/loops/overview?_gl=1">Baseten</a>, where I make post-training faster and numerically correct.
-<br><br>
-Previously, I worked at a certain probabilistic chip company on MCMC and bizarre formulations of neural networks in JAX/Equinox.
-<br><br>
-Before that, I completed a Math Master's at the University of Toronto supervised by <a href="https://sites.google.com/view/vardan-papyan/home">Vardan Papyan</a>.
-We studied <a href="coupling/">Jacobian coupling across LLM layers</a>.
-</p>
-<p>
- Email me at anton dot sugolov at gmail dot com
-</p>
-
-<!--
-<section aria-labelledby="projects-heading">
-<h2 id="projects-heading">Projects</h2>
-<div class="project-card">
-  <div class="project-thumb">
-    <a href="https://arxiv.org/abs/2606.30813">
-      <img src="files/smooth.png" alt="gradient smoothing">
-    </a>
-  </div>
-  <div class="project-body">
-    <a href="https://arxiv.org/abs/2606.30813" class="project-title">Gradient Smoothing: Coupling Layer-wise Updates for
-Improved Optimization</a>
-    <div class="project-authors">Haoming Meng*, <b>Anton Sugolov</b>*, Vardan Papyan</div>
-    <div class="project-venue">ICML 2026</div>
-    <p class="project-desc">An optimizer augmentation that applies window smoothing to updates across model depth.</p>
-    <div class="project-links">
-      <a href="https://arxiv.org/abs/2606.30813">paper</a>
-    </div>
-  </div>
-</div>
-
-
-<div class="project-card">
-  <div class="project-thumb">
-    <a href="coupling/">
-      <img src="coupling/figs/llama2_13b.png" alt="Transformer Block Coupling">
-    </a>
-  </div>
-  <div class="project-body">
-    <a href="coupling/" class="project-title">Transformer Block Coupling and its Correlation with Generalization in LLMs</a>
-    <div class="project-authors">Murdock Aubry*, Haoming Meng*, <b>Anton Sugolov</b>*, Vardan Papyan</div>
-    <div class="project-venue">ICLR 2025</div>
-    <p class="project-desc">We empirically find that the Jacobians of transformer blocks in pre-trained LLMs have highly similar singular vectors.</p>
-    <div class="project-links">
-      <a href="https://arxiv.org/abs/2407.07810">paper</a>
-      <a href="coupling/">project page</a>
-      <a href="https://github.com/sugolov/coupling">code</a>
-      <a href="coupling/poster.pdf">poster</a>
-    </div>
-  </div>
-</div>
-
-
-<div class="project-card">
-  <div class="project-thumb">
-    <a href="https://github.com/sugolov/jepax">
-      <img src="coupling/figs/jepax.png" alt="jepax">
-    </a>
-  </div>
-  <div class="project-body">
-    <a href="blog/posts/jepax/" class="project-title">jepax: A JAX library for JEPA research</a>
-    <div class="project-authors"><a href="https://lockwo.github.io">Owen Lockwood</a>*, Anton Sugolov*</div>
-    <p class="project-desc">A <a href="https://github.com/google/jax">JAX</a>/<a href="https://github.com/patrick-kidger/equinox">Equinox</a> implementation of Joint-Embedding Predictive Architecture (JEPA) models and related self-supervised learning methods. Features extensible code, distributed training, and gradient checkpointing.</p>
-    <div class="project-links">
-      <a href="blog/posts/jepax/">blog</a>
-      <a href="https://github.com/sugolov/jepax">repo</a>
-    </div>
-  </div>
-</div>
-</section>
--->
 
 </main>
 </div>
 
+</div>
 </body>
 </html>
