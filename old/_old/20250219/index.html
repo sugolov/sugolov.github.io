@@ -1,101 +1,64 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-G6RZ52LK6H"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-G6RZ52LK6H');
-    </script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>A blog post</title>
-    <style>
-        body {
-            font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif;
-            line-height: 1.6;
-            max-width: 800px;
-            margin: 0 auto;
-            padding: 2rem;
-            color: #333;
-        }
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>numerical issues in PyTorch — Anton Sugolov</title>
+<link rel="canonical" href="https://sugolov.github.io/old/_old/20250219/">
+<link rel="stylesheet" href="/styles.css?v=c7f69caa253edff24f3ec646fb5bb3d5">
+<link rel="stylesheet" href="/blog/blog.css?v=e48b6a0e26678718b6a2b101aa8b8d26">
+<meta property="og:title" content="numerical issues in PyTorch">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sugolov.github.io/old/_old/20250219/">
 
-        h1 {
-            font-size: 2.5rem;
-            margin-bottom: 2rem;
-            font-weight: normal;
-            margin-top: 0;
-        }
 
-        h2 {
-            font-size: 1.5rem;
-            margin-top: 2rem;
-            font-weight: normal;
-        }
 
-        .nav-link {
-            color: #333;
-            text-decoration: none;
-            display: inline-block;
-            margin-bottom: 2rem;
-        }
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  }
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js"></script>
 
-        .nav-link:hover {
-            text-decoration: underline;
-        }
 
-        .date {
-            color: #666;
-            font-family: monospace;
-            margin-bottom: 2rem;
-            display: block;
-        }
 
-        pre {
-            background: #f5f5f5;
-            padding: 1rem;
-            border-radius: 4px;
-            overflow-x: auto;
-        }
 
-        code {
-            font-family: monospace;
-        }
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-G6RZ52LK6H"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-G6RZ52LK6H');
+</script>
 
-        img {
-            max-width: 100%;
-            height: auto;
-            margin: 2rem 0;
-        }
 
-        a {
-            color: #333;
-            text-decoration: none;
-        }
 
-        a:hover {
-            text-decoration: underline;
-        }
-    </style>
 </head>
-<body>
-    <a href=".." class="nav-link">← blog</a>
-    
-    <h1>numerical issues in PyTorch</h1>
+<body class="themed-page blog-post site-page">
+<div class="site-shell">
+
+<article>
+<header class="article-meta"><h1 class="post-title">numerical issues in PyTorch</h1></header>
+<main><a href=".." class="nav-link">← blog</a>
+
+
     <span class="date">2025/02/19</span>
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.7/MathJax.js?config=TeX-AMS_HTML"></script>
 
     <p>
-        I was recently working on a homework assignment for a numerical linear algebra class and 
-        ran into some interesting problems. The goal was to numerically compute the 
+        I was recently working on a homework assignment for a numerical linear algebra class and
+        ran into some interesting problems. The goal was to numerically compute the
         eigenvectors of the discrete Laplacian, but with (what was hoped to be) better precision,
-         <code >torch.eig()</code> gives almost correct solutions that oscillate wildly. 
+         <code >torch.eig()</code> gives almost correct solutions that oscillate wildly.
     </p>
     <h2>setup</h2>
     <p>
-        Consider the continuous eigenvalue problem with boundary values 
+        Consider the continuous eigenvalue problem with boundary values
         $$
         \begin{cases}
           \phi_{xx} &= \lambda \phi \\
@@ -103,9 +66,9 @@
           \phi(1) &= 0
         \end{cases}
         $$
-        This is frequently used in PDEs to decompose solutions of a BVP 
+        This is frequently used in PDEs to decompose solutions of a BVP
         in terms of eigenfunctions \(\phi^{(k)}\) (which we derive at the end of this post). In simple words,
-        if applying the second derivative just rescales a function, you might hope to decompose your intial conditions, 
+        if applying the second derivative just rescales a function, you might hope to decompose your intial conditions,
         and be able to evolve them by scaling.
         <br><br>
         To solve this numerically, things need to be discretized. We represent the domain \([0,1]\)
@@ -113,7 +76,7 @@
         $$
             h = \frac1{n+1} \text{ and } x_i = ih
         $$
-        \(x\) is a vector representing the endpoints of a partition. To approximate \(u(x)\) we use the 
+        \(x\) is a vector representing the endpoints of a partition. To approximate \(u(x)\) we use the
         vector \(u_i = u(x_i)\) evaluated on the partition.
         From MAT157, we can approximate the second derivative of $u(x_i)$ by
         $$
@@ -153,7 +116,7 @@
             \end{pmatrix}
             $$
           </p>
-          
+
           <p>
             By the boundary value problem, \(u_0 = 0\) and \(u_{n+1} = 0\). This zeroes out the first and last column to give the \(n \times n\) system
             $$
@@ -175,7 +138,7 @@
               0 & 0 & 1 & -2 &  \cdots & 0 \\
               \vdots & \vdots & \ddots & \ddots & \ddots & \ddots  \\
               0 & \cdots & 0 & 1 & -2 & 1  \\
-              0 & \cdots & 0 & 0 & 1 & -2 
+              0 & \cdots & 0 & 0 & 1 & -2
             \end{pmatrix}
             \begin{pmatrix}
               u_{1} \\
@@ -187,19 +150,19 @@
             \end{pmatrix}
             $$
           </p>
-          
+
           <p>
-            For \(f(x)\) defined on \([0,1]\) and discretized in the same way, the general BVP \(f = u_{xx}\) 
-            can be approximated by 
+            For \(f(x)\) defined on \([0,1]\) and discretized in the same way, the general BVP \(f = u_{xx}\)
+            can be approximated by
             $$f =  \frac1{h^2}L u$$
-            Where \(L\) is from the above linear system. 
+            Where \(L\) is from the above linear system.
         </p>
 
     <h2>the issue</h2>
 
     <p>
 
-    Now consider the eigenvalue problem \(\lambda u =  \frac1{h^2}L u\). As a pytorch expert, this 
+    Now consider the eigenvalue problem \(\lambda u =  \frac1{h^2}L u\). As a pytorch expert, this
     should be easily doable with a simple call of <code >torch.linalg.eigh()</code>, surely, right?
     To test, below are a few different methods of computing the first 3 eigenvectors of \(L\).
     </p>
@@ -251,7 +214,7 @@
         question
     </h3>
     <p>
-        This seems like a really interesting phenomenon, although I'm not sure what it's called, and haven't 
+        This seems like a really interesting phenomenon, although I'm not sure what it's called, and haven't
         been able to find much online. Interesting if certain solutions using the power method have oscillating entries.
     </p>
 
@@ -266,7 +229,7 @@
         We show that the eigenfunctions are
         \(
         \phi^{(k)} = \sin \left(\pi k x\right)
-        \). Consider the eigenvalue problem 
+        \). Consider the eigenvalue problem
         $$
             \begin{cases}
                 \phi_{xx} = \lambda \phi \\
@@ -274,11 +237,11 @@
                 \phi(1) = 0
             \end{cases}
         $$
-        If \(\lambda > 0\), we see the general solution is given by \(\phi(x) = a \sinh(x) + b \cosh(x)\). However, the solution is trivial (\(a,b\)) in this case, since \(\phi(1) \neq 0\) for either of these. When \(\lambda \leq 0\), we relabel \(\phi_{xx} = -\lambda \phi\) for \(\lambda > 0\), and the general solution is given by 
+        If \(\lambda > 0\), we see the general solution is given by \(\phi(x) = a \sinh(x) + b \cosh(x)\). However, the solution is trivial (\(a,b\)) in this case, since \(\phi(1) \neq 0\) for either of these. When \(\lambda \leq 0\), we relabel \(\phi_{xx} = -\lambda \phi\) for \(\lambda > 0\), and the general solution is given by
         $$
             \phi(x) = a \sin(\sqrt{\lambda} x) + b \cos(\sqrt{\lambda} x)
         $$
-        The condition \(\phi(0) = b = 0\) implies \(\phi(x) = a \sin(\sqrt{\lambda} x)\). The other boundary condition gives \(\sin(\sqrt{\lambda}) = 0 \implies \sqrt{\lambda_k} = \pi k\). Choosing \(a=1\), the eigenfunctions of the above are given by 
+        The condition \(\phi(0) = b = 0\) implies \(\phi(x) = a \sin(\sqrt{\lambda} x)\). The other boundary condition gives \(\sin(\sqrt{\lambda}) = 0 \implies \sqrt{\lambda_k} = \pi k\). Choosing \(a=1\), the eigenfunctions of the above are given by
         $$
             \phi^{(k)} = \sin(\pi k x) \text{ and } \lambda_k = \pi^2 k^2
         $$
@@ -293,14 +256,14 @@
             \lambda u = L u
         $$
         The above equation with the boundary conditions defines the recurrence
-        $$	
+        $$
             \begin{cases}
                 u_0 &= 0 \\
                 (\lambda - 2) u_k &= u_{k+1} + u_{k-1} \\
                 u_{n+1} &= 0
             \end{cases}
         $$
-        From MAT344, the solution to \(0 = u_{k+1} - (\lambda - 2) u_k + u_{k-1}\) is given by \(u_k = a z_1^k + a z_2^k\) where \(z_1, z_2\) are the principal roots of 
+        From MAT344, the solution to \(0 = u_{k+1} - (\lambda - 2) u_k + u_{k-1}\) is given by \(u_k = a z_1^k + a z_2^k\) where \(z_1, z_2\) are the principal roots of
         $$
             p(z) = z^2 - (\lambda - 2) z + 1
         $$
@@ -310,9 +273,9 @@
         $$
         The boundary condition yields \(0 = u_{n+1} = a(z_1^{n+1} - z_1^{-(n+1)}) \implies z_1^{2(n+1)} = 1\). Therefore \(z_1\) is a root of unity of degree \(2(n+1)\). Since we restrict to \(n\) entries of our solution \(u\), we consider the first \(1 \leq k \leq n\) possible values of \(z_1\) given by \((z_1)_k = \exp\left( \frac{k}{n+1} \pi i\right)\). By the other condition on the coefficients,
         \begin{align}
-            2 - \lambda_k 
+            2 - \lambda_k
             &= (z_1)_k + (z_1)_k^{-1} = \exp\left( \frac{k}{n+1} \pi i\right) + \exp\left( -\frac{k}{n+1} \pi i\right) \\
-            \lambda_k 
+            \lambda_k
             &= 2 - 2\cos \left(\frac{k\pi}{n+1}\right) = 4 \sin^2 \left(\frac{k\pi}{2(n+1)}\right)
         \end{align}
         by our choice of scaling \(A = \frac{1}{h^2}L\), we have for the matrix \(A\) that
@@ -329,11 +292,9 @@
         $$
         form the \(1 \leq k \leq n\) eigenvectors of the simplified \(L\), as desired. As \(n \to \infty\), we see that the vectors closely represent indicator functions on \(\frac{1}{n+1}\) intervals which discretize the solutions \(\phi^{(k)}\) from the previous part.
     </p>
+</main>
+</article>
 
-
-
-
-
-
+</div>
 </body>
 </html>

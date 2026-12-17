@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Multiscale Matrix Decomposition — Anton Sugolov</title>
+<link rel="canonical" href="https://sugolov.github.io/blog/posts/multiscale-matrix-decomposition/">
+<link rel="stylesheet" href="/styles.css?v=c7f69caa253edff24f3ec646fb5bb3d5">
+<link rel="stylesheet" href="/blog/blog.css?v=e48b6a0e26678718b6a2b101aa8b8d26">
+<meta property="og:title" content="Multiscale Matrix Decomposition">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sugolov.github.io/blog/posts/multiscale-matrix-decomposition/">
+
+<meta name="description" content="Multiscale low-rank matrix decomposition, its convex formulation, ADMM algorithm, and JAX implementation.">
+<meta property="og:description" content="Multiscale low-rank matrix decomposition, its convex formulation, ADMM algorithm, and JAX implementation.">
+
+
+
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  }
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js"></script>
+
+
+
+
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-G6RZ52LK6H"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-G6RZ52LK6H');
+</script>
+
+
+
+</head>
+<body class="themed-page blog-post">
+<div class="site-shell">
+
+<article>
+<header class="article-meta">
+<h1 class="post-title">Multiscale Matrix Decomposition</h1>
+<p class="author">Anton Sugolov</p>
+<p class="post-date"><time datetime="2025-04-18">18 Apr. 2025</time></p>
+</header>
+<main>
+
+
+<p><em>I originally wrote this up for graduate linear algebra and optimization during my Master&rsquo;s. Leaving this here since I thought it was quite fun and a neat algorithm.
+Some proofs are cut short because I needed to fit a page limit.</em></p>
+<p>In this project, we survey a method for low-rank matrix decompositions with broad applications throughout signal and image processing. We focus on &ldquo;Beyond Low Rank + Sparse: Multiscale Low Rank Matrix Decomposition&rdquo; proposed by Ong and Lustig <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ong2016">[5]</a> to generalize sparse and low-rank decomposition to intermediate data scales. An implementation of multiscale decomposition is provided along with the necessary prerequisites to derive their formulation.</p>
+<h2 id="section:slr"><span class="section-number">1.</span> Sparse + Low Rank</h2>
+<p>We begin by motivating the results of Ong and Lustig <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ong2016">[5]</a> through the work of Candes et al. <a href="/blog/posts/multiscale-matrix-decomposition/#ref-candes2009robustprincipalcomponentanalysis">[4]</a>. Suppose a given data matrix <span class="math inline">\(Y\)</span> may be decomposed into a low-rank component <span class="math inline">\(L\)</span> and a sparse component <span class="math inline">\(S\)</span> (meaning that the entries are almost entirely zero, except in several areas that significantly contribute to the overall rank):</p>
+<div class="math-block">
+\[
+Y = L_0 &#43; S_0
+\]
+</div><p>In the above, the rank of <span class="math inline">\(L\)</span> is not known, and neither is the number of non-zero elements of <span class="math inline">\(S\)</span>, which results in a very large number of unknowns in the problem. Surprisingly, Candes et al. <a href="/blog/posts/multiscale-matrix-decomposition/#ref-candes2009robustprincipalcomponentanalysis">[4]</a> were able to show that <span class="math inline">\(L_0,S_0\)</span> may be recovered (with high probability) by solving the tractable convex problem</p>
+<div class="math-block">
+\[
+\begin{aligned}
+    \text{minimize} \, \left\lVert L\right\rVert_* &#43; \lambda \left\lVert S\right\rVert_1 \quad \text{subject to} \quad Y = L &#43; S
+\end{aligned}
+\]
+</div><p>where <span class="math inline">\(\left\lVert L\right\rVert_* = \sum_{i} \sigma_i(L)\)</span>. To make sense of whether a particular feature belongs to the sparse component or the low-rank component, the authors additionally introduce an incoherence condition on <span class="math inline">\(L\)</span> that enforces its singular vectors to be sufficiently spread out. Since the publication of their work, the sparse + low rank decomposition has been highly impactful for decomposing data matrices in many applications. Some examples anticipated in the original work include</p>
+<ol>
+<li>
+<p><strong>Video surveillance footage.</strong> Suppose <span class="math inline">\(Y\)</span> represents frames of a video across time. A natural decomposition for this data is <span class="math inline">\(Y = L &#43; S\)</span> where the low-rank <span class="math inline">\(L\)</span> is useful for the ambient background throughout the frames, while <span class="math inline">\(S\)</span> captures various objects that appear in the video at different times.</p>
+</li>
+<li>
+<p><strong>Face recognition.</strong> Suppose <span class="math inline">\(Y\)</span> represents a dataset of faces which is known to form a low-dimensional surface <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ronen2003">[2]</a>. In this case, <span class="math inline">\(L\)</span> might represent a typical face in the dataset and <span class="math inline">\(S\)</span> might represent additional individual changes or shadows added to the image.</p>
+</li>
+<li>
+<p><strong>Preference identifcation.</strong> Suppose <span class="math inline">\(Y\)</span> represents a dataset of user preferences on some website. While most users may have the same general interests <span class="math inline">\(L\)</span>, the sparse <span class="math inline">\(S\)</span> may capture individual variations that are predictive of their usage trends.</p>
+</li>
+</ol>
+<p>Other applications exist across all domains of modern signal processing. The more recent results of Ong and Lustig <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ong2016">[5]</a> generalize these decompositions to provide a flexible framework for detecting correlations within data matrices across a variety of data features.</p>
+<h2 id="multiscale"><span class="section-number">2.</span> Multiscale</h2>
+<p>If <span class="math inline">\(Y \in \mathbb{R}^{M \times N}\)</span> represents a matrix of data, such as an image with gray scale intensity values, the entries often have some correlation structure. Multi-scale decompositions account for correlations with different granularity, aiming to give a structured decomposition of <span class="math inline">\(Y\)</span>: for example, detecting edges in a low scale component, distinct objects in another an intermediate scale, and a background colour in the low scale. In this section, we overview how to fit a multiscale decomposition and provide some examples on image data. Throughout this section we summarize the original contributions of Ong and Lustig <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ong2016">[5]</a>, including helpful figures from their work.</p>
+<figure id="fig:visualexample">
+  <img src="figs/visual_example.png" alt="Figure 1" loading="lazy" decoding="async"><figcaption><strong>Figure 1:</strong> An example of a multiscale decomposition of input <span class="math inline">\(Y\)</span> into a sum of <span class="math inline">\(X_1, X_2, X_3, X_4\)</span> where each <span class="math inline">\(X_i\)</span> reflects the underlying features of <span class="math inline">\(Y\)</span> with different scales.</figcaption>
+</figure><h3 id="overview"><span class="section-number">2.1.</span> Overview</h3>
+<p>Consider a data matrix <span class="math inline">\(Y \in \mathbb{R}^{M \times N}\)</span>. We define the <strong>scales</strong> of <span class="math inline">\(Y\)</span> as a set of partitions of its entries <span class="math inline">\(\{P_i\}_{i=1}^n\)</span> which define blocks of <span class="math inline">\(Y\)</span> (see Figure <a href="/blog/posts/multiscale-matrix-decomposition/#fig:multiscalepartition">2</a>). Typically, <span class="math inline">\(P_i\)</span> is set to be an order of magnitude greater than the previous <span class="math inline">\(P_{i-1}\)</span>. For each block <span class="math inline">\(b\)</span> defined by scale-level partition <span class="math inline">\(P_i\)</span>, with block widths <span class="math inline">\(m_i \times n_i\)</span>, we define the <em>reshaping operator</em> <span class="math inline">\(R_b\)</span> which projects <span class="math inline">\(Y\)</span> onto the <span class="math inline">\(m_i \times n_i\)</span> block <span class="math inline">\(b\)</span> (see Figure <a href="/blog/posts/multiscale-matrix-decomposition/#fig:reshapeoperator">3</a>). The transpose operator <span class="math inline">\(R_b^T\)</span> injects each patch <span class="math inline">\(b\)</span> into a zero matrix with the same shape as <span class="math inline">\(Y\)</span>.</p>
+<figure id="fig:multiscalepartition" class="figure-half">
+  <img src="figs/multiscale_partition.png" alt="Figure 2" loading="lazy" decoding="async"><figcaption><strong>Figure 2:</strong> Partitions <span class="math inline">\(\{P_i\}_{i=1}^L\)</span> of a square <span class="math inline">\(Y\)</span>.</figcaption>
+</figure><figure id="fig:reshapeoperator" class="figure-half">
+  <img src="figs/reshape_operator.png" alt="Figure 3" loading="lazy" decoding="async"><figcaption><strong>Figure 3:</strong> Reshape operators <span class="math inline">\(R_b\)</span>, <span class="math inline">\(R_b^T\)</span>.</figcaption>
+</figure><p>The aim of multiscale decomposition is to write</p>
+<div class="math-block">
+\[
+Y = \sum_{i} X_i
+    \text{ such that }
+    X_i = \sum_{b \in P_i} R_b^T (U_b S_b V_b^T)
+\]
+</div><p>where <span class="math inline">\(U_b, S_b, V_b\)</span> form the rank <span class="math inline">\(r_b\)</span> SVD of the block <span class="math inline">\(b\)</span>. That is, we write the matrix <span class="math inline">\(Y\)</span> as a sum of local truncated SVDs of different scales, aiming to locally reduce the rank of each block.</p>
+<p><strong>Note.</strong> The sparse + low rank decomposition (Section <a href="/blog/posts/multiscale-matrix-decomposition/#section:slr">1</a>) may be viewed as a 2-scale decomposition where <span class="math inline">\(P_1\)</span> defines the whole matrix and <span class="math inline">\(P_2\)</span> defines the <span class="math inline">\(1 \times 1\)</span> scale. The example of the video surveillance footage may be extended in the multiscale framework by adding an additional partition <span class="math inline">\(P_i\)</span> to detect persistent features at a custom time scale.<br>
+To fit a multiscale decomposition, we set up an appropriate convex problem whose minimum gives the solution. Consider the motivating objective</p>
+<div class="math-block">
+\[
+\min_{X_1, \ldots, X_L} \sum_{i=1}^L \sum_{b \in P_i} \text{rank} (R_b(X_i))
+    \text{ subject to }
+    Y = \sum_{i=1}^L X_i
+\]
+</div><p>Several issues arise with this approach: (1) the objective is not convex, (2) splitting into patches makes the sum over <span class="math inline">\(b \in P_i\)</span> combinatorial in nature and (3) for smaller patches the rank penalty may be excessive. For example, for an element-wise partition a rank 1 penalty and a 1-sparse matrix carry the same cost. Luckily, an appropriate convex problem can be set up by relaxing the rank minimization to minimization in a special norm.</p>
+<h3 id="convex-problem"><span class="section-number">2.2.</span> Convex problem</h3>
+<p>We define several norms that are useful for setting up a computable optimization objective, whose minimum is the desired multiscale matrix decomposition.</p>
+<p><strong>Definition 2.2.1.</strong> The <strong>Ky-Fan</strong> <span class="math inline">\(k\)</span> norm of a matrix <span class="math inline">\(X \in \mathbb{R}^{M \times N}\)</span> with singular values <span class="math inline">\(\{ \sigma_i(X)\}_{1 \leq i \leq \min\{M,N\}}\)</span></p>
+<div class="math-block">
+\[
+\left\lVert M\right\rVert_{\text{KF}, k} = \sum_{i=1}^{k} \sigma_i(M)
+\tag{1}
+\]
+</div><p><strong>Definition 2.2.2.</strong> The <strong>nuclear</strong> norm of <span class="math inline">\(X \in \mathbb{R}^{M \times N}\)</span> is <span class="math inline">\(\left\lVert X\right\rVert_\text{nuc} = \left\lVert X\right\rVert_{\text{KF}, \min\{M,N\}}\)</span>.</p>
+<p><strong>Definition 2.2.3.</strong> The <strong>maximum singular value</strong> norm of <span class="math inline">\(X \in \mathbb{R}^{M \times N}\)</span> is <span class="math inline">\(\left\lVert X\right\rVert_\text{msv} = \left\lVert X\right\rVert_{\text{KF}, 1}\)</span>.</p>
+<p><strong>Definition 2.2.4.</strong> For block partition <span class="math inline">\(P_i\)</span> of <span class="math inline">\(X \in \mathbb{R}^{M \times N}\)</span>, the <strong>block-wise nuclear</strong> norm of the <span class="math inline">\(\mathbf{i}\)</span>-<strong>th scale</strong></p>
+<div class="math-block">
+\[
+\left\lVert X\right\rVert_{(i)} = \sum_{b \in P_i} \left\lVert R_bX\right\rVert_\text{nuc}
+\tag{2}
+\]
+</div><p>is the sum of the nuclear norms of each patch <span class="math inline">\(b \in P_i\)</span>.</p>
+<p>The associated convex optimization problem to compute the multiscale components of the matrix is</p>
+<div class="math-block" id="convex_problem">
+\[
+\text{min}_{X_1, \ldots, X_L} \sum_{i=1}^{L} \lambda_i \left\lVert X_i\right\rVert_{(i)}
+    \text{ subject to }
+    Y = \sum_{i=1}^{L} X_i
+\tag{3}
+\]
+</div><p>typically <span class="math inline">\(\lambda_i \sim \sqrt{m_i} &#43; \sqrt{n_i} &#43; \sqrt{\log(MN / \max\{m_i,n_i\})}\)</span> where this heuristic follows from optimal values for Gaussian random matrices <a href="/blog/posts/multiscale-matrix-decomposition/#ref-Bandeira_2016">[1]</a>.<br>
+<strong>Minimization objective.</strong> We formulate the problem with the alternating direction method of multipliers, by writing a separable objective with an equality constraint. For the <span class="math inline">\(L\)</span> scales corresponding to the block partitions of <span class="math inline">\(Y\)</span>:\</p>
+<p>$$
+\begin{aligned}</p>
+<pre><code>\text{min}_{X_1, \ldots, X_L, Z_1, \ldots, Z_L}
+&amp;\quad  I\left\{Y = \sum_{i=1}^L X_i\right\}+\sum_{i=1}^{L}  \lambda_i \left\lVert Z_i\right\rVert_{(i)} \tag{\star}
+</code></pre>
+<p id="OBJ">\  \text{ subject to }
+&amp;\quad X_i = Z_i
+\end{aligned}
+$$</p>
+<p>where <span class="math inline">\(I\)</span> represents the (inverse) indicator function and <span class="math inline">\(\lambda_i\)</span> follows the initialization of Equation <a href="/blog/posts/multiscale-matrix-decomposition/#convex_problem">3</a>.</p>
+<p id="thm:guarantee"><strong>Theorem 1.</strong> Consider the vector space of matrices with the same block-wise row space as the scale <span class="math inline">\(X_i\)</span>:</p>
+<div class="math-block">
+\[
+T_i = \left\{ \sum_{b \in P_i} R_b^{\top} \left(U_b X_b^{\top} &#43; Y_b V_b^{\top}\right) : X_b \in \mathbb{C}^{n_i \times r_i}, Y_b \in \mathbb{C}^{m_i \times r_i} \right\}
+\]
+</div><p>Let <span class="math inline">\(\mu_{ij} = \max \{\|N_j\|_{(i)}^*\, \mid \, N_j \in T_j,\,  \|N_j\|_{{(j)}}^* \leq 1  \}\)</span> where <span class="math inline">\(\left\lVert\, \cdot \, \right\rVert_{(i)}^* = \max_{b \in P_i} \left\lVert R_b(\cdot)\right\rVert_{\text{msv}}\)</span> is the dual norm associated to the block-wise nuclear norm. If regularization parameters <span class="math inline">\(\lambda_{i}\)</span> can be chosen such that</p>
+<div class="math-block">
+\[
+\sum_{j\neq i} \mu_{ij} \frac{\lambda_j}{\lambda_i} &lt; \frac 12
+\]
+</div><p>then the convex problem (<a href="/blog/posts/multiscale-matrix-decomposition/#OBJ">★</a>) has a unique solution <span class="math inline">\(\{X_i\}_{i=1}^L\)</span> which is the desired multiscale decomposition.</p>
+<p>Theorem <a href="/blog/posts/multiscale-matrix-decomposition/#thm:guarantee">1</a> guarantees that the minimization (<a href="/blog/posts/multiscale-matrix-decomposition/#OBJ">★</a>) has the desired solution. We omit the proof since it is technical (requiring several facts about <span class="math inline">\(T_i\)</span> and the dual block-wise nuclear norm), and proceed with obtaining the solution <span class="math inline">\(\{X_i\}_{i=1}^L\)</span>. To compute this decomposition, the authors propose the <em>alternating direction method of multipliers</em> <a href="/blog/posts/multiscale-matrix-decomposition/#ref-boyd_2011">[3]</a>, which we now briefly overview.</p>
+<h3 id="alternating-direction-method-of-multipliers"><span class="section-number">2.3.</span> Alternating direction method of multipliers</h3>
+<p>For the sake of completion, we briefly summarize the method of dual ascent and method of multipliers. Afterward, we discuss the alternating direction method of multipliers (ADMM) and apply it to the matrix factorization problem at hand.</p>
+<ol>
+<li>
+<p>The <strong>method of dual ascent</strong> for convex differentiable <span class="math inline">\(f\)</span> (p. 529, Gallier Quaintance Vol. II) is posed as</p>
+<p>$$
+\begin{aligned}</p>
+<pre><code>\text{min}_{x}
+\,  f(x) \quad  \text{ subject to }
+\quad Ax  = b
+</code></pre>
+<p id="eqn:default_convex">\end{aligned}
+\tag{4}
+$$</p>
+<p>The associated Lagrangian is then <span class="math inline">\(L(x,\lambda) = f(x) &#43; \lambda^T(Ax-b)\)</span>. By defining the <strong>convex conjugate</strong> <span class="math inline">\(f^*(y) = \sup_{x \in U} (y^Tx - f(x)),\, y\in \mathbb{R}^n\)</span>, the dual formulation gives a unique <span class="math inline">\(\lambda \in \mathbb{R}^m\)</span> and <span class="math inline">\(x_\lambda \in \mathbb{R}^n\)</span> with</p>
+<div class="math-block">
+\[
+    G(\lambda) = L(x_\lambda, \lambda) = \inf_{x \in \mathbb{R}^n} L(x, \lambda)
+    \]
+</div><p>If <span class="math inline">\(\lambda \to x_\lambda\)</span> is continuous, then <span class="math inline">\(G\)</span> is differentiable, and <span class="math inline">\(\nabla G_\lambda = Ax_\lambda - b\)</span> for any solution of the dual problem. The dual ascent method therefore becomes gradient ascent applied to the dual function <span class="math inline">\(G\)</span>, and is given by the update steps</p>
+<div class="math-block">
+\[
+    \begin{aligned}
+        x^{k&#43;1} &amp;= \arg\min_x L(x, \lambda_k)
+    \\  \lambda^{k&#43;1} &amp;= \lambda^k &#43; \alpha^k (Ax^{k&#43;1} - b)
+    \end{aligned}
+    \]
+</div><p><span class="math inline">\(\alpha^k\)</span> is some step size, which is difficult to determine in this case.</p>
+</li>
+<li>
+<p>The <strong>method of multipliers</strong> is formulated for the same convex problem (Equation <a href="/blog/posts/multiscale-matrix-decomposition/#eqn:default_convex">4</a>), except the Lagrangian is augmented by an addition penalty</p>
+<div class="math-block">
+\[
+    L_\rho(x,\lambda) = f(x) &#43; \lambda^T(Ax-b) &#43; \frac\rho{2} \left\lVert Ax-b\right\rVert_2^2
+    \]
+</div><p>where <span class="math inline">\(\rho\)</span> is a certain penalty parameter. Applying the method of dual descent to <span class="math inline">\(L_\rho\)</span> yields update steps</p>
+<div class="math-block">
+\[
+    \begin{aligned}
+        x^{k&#43;1} &amp;= \arg\min_x L_\rho(x, \lambda_k)
+     \\ \lambda^{k&#43;1} &amp;= \lambda^k &#43; \rho (Ax^{k&#43;1} - b)
+    \end{aligned}
+    \]
+</div><p>In particular, <span class="math inline">\(\alpha^k = \rho\)</span> is able to be determined. Under some mild conditions on <span class="math inline">\(A\)</span>, the above can be shown to converge to a unique solution, which is in contrast to simple dual ascent (p. 533, Gallier Quaintance Vol. II).</p>
+</li>
+<li>
+<p>The <strong>alternating direction method of multipliers</strong> was proposed by Boyd et al. <a href="/blog/posts/multiscale-matrix-decomposition/#ref-boyd_2011">[3]</a> for separable optimization objectives subject to an equality constraint</p>
+<p>$$
+\begin{aligned}</p>
+<pre><code>\text{min}_{x,z}
+&amp;\quad  f(x) + g(z) \tag{\star}
+</code></pre>
+<p id="obj_admm">\ \text{ subject to }
+&amp;\quad Ax + Bz = c
+\end{aligned}
+$$</p>
+<p>where <span class="math inline">\(f,g\)</span> are convex, <span class="math inline">\(x \in \mathbb{R}^n\)</span>, <span class="math inline">\(z \in \mathbb{R}^m\)</span>, <span class="math inline">\(c \in \mathbb{R}^p\)</span>, and <span class="math inline">\(A \in \mathbb{R}^{p \times n}, B \in \mathbb{R}^{p \times m}\)</span>. The problem can be formulated similarly to the method of multipliers (p. 533, Gallier Quaintance Vol. II), where the constraint is enforced with an augmented Lagrangian</p>
+<div class="math-block">
+\[
+    L_\rho(x,z,u) = f(x) &#43; g(z) &#43; u^T(Ax &#43;Bz - c) &#43; \frac\rho2 \left\lVert Ax &#43; Bz - c\right\rVert_2^2
+    \]
+</div><p>The update steps are implemented via dual ascent (p. 529, Gallier Quaintance Vol. II) for both <span class="math inline">\(x,z\)</span>:</p>
+<div class="math-block">
+\[
+    \begin{aligned}
+        x^{k&#43;1} &amp;= \arg\min_x L\rho (x, z^k, u^k)
+     \\ z^{k&#43;1} &amp;= \arg\min_z L\rho (x^{k&#43;1}, z, u^k)
+     \\ u^{k&#43;1} &amp;= u^k &#43; \rho(Ax^{k&#43;1} &#43; Bz^{k&#43;1} - c)
+    \end{aligned}
+    \]
+</div><p>Note that the dual update is done after the <span class="math inline">\(z\)</span>-update but before the <span class="math inline">\(x\)</span>-update, so the roles of <span class="math inline">\(x,z\)</span> are not quite symmetric. Interestingly, these alternating updates can be viewed as a type of Gauss-Seidel pass over <span class="math inline">\(x,z\)</span> instead of the typical joint update of <span class="math inline">\((x,z)\)</span>.</p>
+</li>
+</ol>
+<p>Returning to the objective (<a href="/blog/posts/multiscale-matrix-decomposition/#OBJ">★</a>),</p>
+<div class="math-block">
+\[
+L_\rho(X,Z,U) = I\left\{Y = \sum_{i=1}^L X_i\right\}&#43;\sum_{i=1}^{L}  \lambda_i \left\lVert Z_i\right\rVert_{(i)} &#43; U^T(X-Z) &#43; \frac\rho2 \left\lVert X-Z\right\rVert_2^2
+\]
+</div><p>To compute the updates for the multiscale objective (<a href="/blog/posts/multiscale-matrix-decomposition/#OBJ">★</a>), it suffices to compute the <em>proximal operators</em></p>
+<div class="math-block">
+\[
+\arg\min_X L_\rho(X, Z, U) \qquad \arg\min_Z L_\rho(X, Z, U)
+\]
+</div><p>of the corresponding <span class="math inline">\(I\left\{Y = \sum_{i=1}^L X_i\right\}\)</span>, <span class="math inline">\(\sum_{i=1}^{L} \lambda_i \left\lVert Z_i\right\rVert_{(i)}\)</span>. For the indicator, it is simply the projection operator to the set. For the block-wise nuclear norm, Ong and Lustig <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ong2016">[5]</a> show that the proximal steps are given by the <strong>singular value threshhold</strong> and for the scale regularizer <span class="math inline">\(\lambda_i\)</span>.</p>
+<p><strong>Definition 2.3.1.</strong> Given a regularization <span class="math inline">\(\lambda\)</span> and <span class="math inline">\(X \in \mathbb{R}^{m \times n}\)</span>, the <strong>singular value threshhold</strong> is</p>
+<div class="math-block">
+\[
+\text{SVT}(X, \lambda) = U \max(\Sigma - \lambda, 0) V^T
+\tag{5}
+\]
+</div><p>where <span class="math inline">\(X=U\Sigma V^T\)</span> is the SVD of <span class="math inline">\(X\)</span>, and it is understood that <span class="math inline">\(\Sigma-\lambda\)</span> is taken componentwise. In other words we modify the SVD so that for each singular value <span class="math inline">\(\sigma_i\)</span>, we reset <span class="math inline">\(\sigma_i&#39; = \max(\sigma_i - \lambda, 0)\)</span>.</p>
+<p><strong>Definition 2.3.2.</strong> Given a regularization <span class="math inline">\(\lambda_i\)</span> and <span class="math inline">\(X \in \mathbb{R}^{m \times n}\)</span>, with partition <span class="math inline">\(P_i\)</span> of scale <span class="math inline">\(i\)</span>, the <strong>block-wise singular value threshhold</strong> is</p>
+<div class="math-block">
+\[
+\text{BlockSVT}(X, \lambda_i) = \sum_{b\in P_i} R_b^T \, \text{SVT}( R_b(X), \lambda_i)
+\tag{6}
+\]
+</div><p>That is, we simply threshhold each block in the partition by <span class="math inline">\(\lambda_i\)</span>.</p>
+<p>Combining the above discussion, the algorithm to compute the multiscale matrix decomposition is given by Algorithm <a href="/blog/posts/multiscale-matrix-decomposition/#algo">1</a>. For the sake of summary, we omit certain details from the original work <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ong2016">[5]</a>.</p>
+<h5 id="algo">Algorithm 1. Multiscale Image Decomposition via ADMM</h5>
+<ul>
+<li><strong>Input:</strong> Image <span class="math inline">\(Y\)</span>, block sizes <span class="math inline">\(\{m_i, n_i\}_{i=1}^L\)</span>, parameters <span class="math inline">\(\{\lambda_i\}_{i=1}^L\)</span>, <span class="math inline">\(\rho\)</span></li>
+<li><strong>Initialize:</strong> <span class="math inline">\(X_i^{(0)}, Z_i^{(0)}, U_i^{(0)} \leftarrow 0\)</span> for <span class="math inline">\(i = 1,\ldots,L\)</span></li>
+<li><strong>for</strong> <span class="math inline">\(k = 1\)</span> to <span class="math inline">\(K\)</span> <strong>do</strong>
+<ul>
+<li>// <span class="math inline">\(X\)</span> update</li>
+<li><strong>for</strong> <span class="math inline">\(i = 1\)</span> to <span class="math inline">\(L\)</span> <strong>do</strong>
+<ul>
+<li><span class="math inline">\(X_i^{(k)} \leftarrow (Z_i^{(k-1)} - U_i^{(k-1)}) &#43; \frac{1}{L}\left(Y - \sum_{j=1}^L(Z_j^{(k-1)} - U_j^{(k-1)})\right)\)</span></li>
+</ul>
+</li>
+<li>// <span class="math inline">\(Z\)</span> update</li>
+<li><strong>for</strong> <span class="math inline">\(i = 1\)</span> to <span class="math inline">\(L\)</span> <strong>do</strong>
+<ul>
+<li><span class="math inline">\(Z_i^{(k)} \leftarrow \text{BlockSVT}\left(X_i^{(k)} &#43; U_i^{(k-1)}, \lambda_i/\rho\right)\)</span></li>
+</ul>
+</li>
+<li>// <span class="math inline">\(U\)</span> update, dual variables</li>
+<li><strong>for</strong> <span class="math inline">\(i = 1\)</span> to <span class="math inline">\(L\)</span> <strong>do</strong>
+<ul>
+<li><span class="math inline">\(U_i^{(k)} \leftarrow U_i^{(k-1)} - (Z_i^{(k)} - X_i^{(k)})\)</span></li>
+</ul>
+</li>
+</ul>
+</li>
+<li><strong>Return:</strong> <span class="math inline">\(\{X_i^{(K)}\}_{i=1}^L\)</span></li>
+</ul>
+<figure id="fig:iterations">
+  <img src="figs/iterations.png" alt="Figure 4" loading="lazy" decoding="async"><figcaption><strong>Figure 4:</strong> A heuristic representation of the ADMM approach to obtain a multiscale decomposition.</figcaption>
+</figure><h2 id="results"><span class="section-number">3.</span> Results</h2>
+<p>We implement Algorithm <a href="/blog/posts/multiscale-matrix-decomposition/#algo">1</a> in JAX and evaluate on a simple test case. The results when <span class="math inline">\(\rho=0.5\)</span> and <span class="math inline">\(K=200\)</span> are summarized in Figure <a href="/blog/posts/multiscale-matrix-decomposition/#fig:catdecomp">5</a>. For the exact implementation details, see the attached <a href="/blog/posts/multiscale-matrix-decomposition/multiscale.ipynb">the Jupyter notebook</a>, or the implementation on Google Colab:</p>
+<p><em><a href="https://colab.research.google.com/drive/1Xic21fLrptruF29gM3CHUOBcYxeGjT_3?usp=sharing">Google Colab (https://tinyurl.com/389ddhps)</a></em></p>
+<figure id="fig:catdecomp">
+  <img src="figs/cat_decomp_0.5_200.jpg" alt="Figure 5" loading="lazy" decoding="async"><figcaption><strong>Figure 5:</strong> Multiscale decomposition of a cat image (top left) using the (Algorithm <a href="/#algo">1</a>) with <span class="math inline">\(\rho = 0.5\)</span> and <span class="math inline">\(K=200\)</span> iterations using scales <span class="math inline">\(\{1, 2, 4, \ldots, 64\}\)</span>. Scale-level features are apparent after multiscale decomposition; <span class="math inline">\(1\times 1\)</span> accurately capture the edge features of the image, <span class="math inline">\(16\times 16\)</span> highlight the hearts present in the original, while <span class="math inline">\(64 \times 64\)</span> captures a silhouette of the cat.</figcaption>
+</figure><p>The results of Figure <a href="/blog/posts/multiscale-matrix-decomposition/#fig:catdecomp">5</a> demonstrate that the ADMM approach indeed captures certain scale-level features. Some scales are somewhat noisy, and would likely improve from more iterations and a larger image size: the original authors use <span class="math inline">\(256 \times 256\)</span> images with <span class="math inline">\(\rho = 0.5, K=1024\)</span>. Squares of certain patch resolution are visible in the decomposition in other components, which is due to the fixed partition throughout the iterations. Ong and Lustig <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ong2016">[5]</a> propose incorporating a shift operator to threshholding steps</p>
+<div class="math-block">
+\[
+Z_i^{(k)} \leftarrow \frac{1}{|S|} \sum_{s \in S} \text{SHIFT}_{-s}\left(\text{BlockSVT}_{\lambda_i/\rho}\left(\text{SHIFT}_s(X_i^{(k)} &#43; U_i^{(k-1)})\right)\right)
+\]
+</div><p>where <span class="math inline">\(s \in S\)</span> is randomly chosen from some a possible set of translations. This approach would likely lead to improved quality in the decomposition, reducing the graininess present in the different components. More refined components may be selected to better capture the significant features in the image; for example, the <span class="math inline">\(2 \times 2\)</span> and <span class="math inline">\(4 \times 4\)</span>, <span class="math inline">\(32 \times 32\)</span> scales are less informative in Figure <a href="/blog/posts/multiscale-matrix-decomposition/#fig:catdecomp">5</a>.</p>
+<h2 id="summary"><span class="section-number">4.</span> Summary</h2>
+<p>In this project, we introduced multiscale matrix factorizations <a href="/blog/posts/multiscale-matrix-decomposition/#ref-ong2016">[5]</a>, which generalize sparse and low-rank decompsitions to a general feature detection setting. The prerequisites to define the convex problem were set forth in order to define the ADMM objective, which we implemented in JAX to solve the multiscale matrix decomposition. After running on a test case, the possible modifications that could improve the decomposition were discussed, demonstrating the flexibility of multiscale decomposition to extract desired data features.</p>
+<h2 id="references">References</h2>
+<p id="ref-Bandeira_2016">[1] Afonso S. Bandeira and Ramon van Handel. “Sharp nonasymptotic bounds on the norm of random matrices with independent entries”. In: <em>The Annals of Probability</em> 44.4 (July 2016). ISSN: 0091-1798. DOI: <a href="https://doi.org/10.1214/15-aop1025">10.1214/15-aop1025</a>. URL: <a href="http://dx.doi.org/10.1214/15-AOP1025">http://dx.doi.org/10.1214/15-AOP1025</a>.</p>
+<p id="ref-ronen2003">[2] R. Basri and D.W. Jacobs. “Lambertian reflectance and linear subspaces”. In: <em>IEEE Transactions on Pattern Analysis and Machine Intelligence</em> 25.2 (2003), pp. 218–233. DOI: <a href="https://doi.org/10.1109/TPAMI.2003.1177153">10.1109/TPAMI.2003.1177153</a>.</p>
+<p id="ref-boyd_2011">[3] Stephen Boyd et al. “Distributed Optimization and Statistical Learning via the Alternating Direction Method of Multipliers”. In: <em>Foundations and Trends® in Machine Learning</em> 3.1 (2011), pp. 1–122. ISSN: 1935-8237. DOI: <a href="https://doi.org/10.1561/2200000016">10.1561/2200000016</a>. URL: <a href="http://dx.doi.org/10.1561/2200000016">http://dx.doi.org/10.1561/2200000016</a>.</p>
+<p id="ref-candes2009robustprincipalcomponentanalysis">[4] Emmanuel J. Candes et al. “Robust Principal Component Analysis?” In: (2009). arXiv: <a href="https://arxiv.org/abs/0912.3599">0912.3599 [cs.IT]</a>.</p>
+<p id="ref-ong2016">[5] Frank Ong and Michael Lustig. “Beyond Low Rank + Sparse: Multiscale Low Rank Matrix Decomposition”. In: <em>IEEE Journal of Selected Topics in Signal Processing</em> 10.4 (2016), pp. 672–687. DOI: <a href="https://doi.org/10.1109/JSTSP.2016.2545518">10.1109/JSTSP.2016.2545518</a>.</p>
+<h2 id="notebook-implementation"><span class="section-number">5.</span> Notebook implementation</h2>
+<p><a href="/blog/posts/multiscale-matrix-decomposition/multiscale.ipynb">Download the original Jupyter notebook</a>. The cells and saved figures below are copied from the notebook without executing it.</p>
+<div class="highlight"><pre tabindex="0" style=";-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">import</span> <span style="color:#00f;font-weight:bold">jax</span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">import</span> <span style="color:#00f;font-weight:bold">jax.numpy</span> <span style="color:#008000;font-weight:bold">as</span> <span style="color:#00f;font-weight:bold">jnp</span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">from</span> <span style="color:#00f;font-weight:bold">jax</span> <span style="color:#008000;font-weight:bold">import</span> config
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">import</span> <span style="color:#00f;font-weight:bold">matplotlib.pyplot</span> <span style="color:#008000;font-weight:bold">as</span> <span style="color:#00f;font-weight:bold">plt</span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">from</span> <span style="color:#00f;font-weight:bold">PIL</span> <span style="color:#008000;font-weight:bold">import</span> Image
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">from</span> <span style="color:#00f;font-weight:bold">datetime</span> <span style="color:#008000;font-weight:bold">import</span> datetime
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>config<span style="color:#666">.</span>update(<span style="color:#ba2121">&#34;jax_enable_x64&#34;</span>, <span style="color:#008000;font-weight:bold">True</span>)
+</span></span><span style="display:flex;"><span>key <span style="color:#666">=</span> jax<span style="color:#666">.</span>random<span style="color:#666">.</span>PRNGKey(seed<span style="color:#666">=</span><span style="color:#666">0</span>)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">timestamp</span>(<span style="color:#666">*</span>args):
+</span></span><span style="display:flex;"><span>    now <span style="color:#666">=</span> datetime<span style="color:#666">.</span>now()
+</span></span><span style="display:flex;"><span>    current_time <span style="color:#666">=</span> now<span style="color:#666">.</span>strftime(<span style="color:#ba2121">&#34;%H:%M&#34;</span>)
+</span></span><span style="display:flex;"><span>    label <span style="color:#666">=</span> <span style="color:#ba2121">&#34; &#34;</span><span style="color:#666">.</span>join(<span style="color:#008000">map</span>(<span style="color:#008000">str</span>, args))
+</span></span><span style="display:flex;"><span>    <span style="color:#008000">print</span>(<span style="color:#008000">str</span>(current_time) <span style="color:#666">+</span> <span style="color:#ba2121">&#34;: &#34;</span> <span style="color:#666">+</span> label, flush<span style="color:#666">=</span><span style="color:#008000;font-weight:bold">True</span>)
+</span></span></code></pre></div><h3 id="singular-value-threshholding"><span class="section-number">5.1.</span> Singular Value Threshholding</h3>
+<div class="highlight"><pre tabindex="0" style=";-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">svt</span>(Z, l):
+</span></span><span style="display:flex;"><span>    <span style="color:#408080;font-style:italic"># if sv threshhold clearly 0, return nothing</span>
+</span></span><span style="display:flex;"><span>    norm <span style="color:#666">=</span> jnp<span style="color:#666">.</span>sum(Z<span style="color:#666">.</span>transpose() <span style="color:#666">@</span> Z)
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">if</span> norm <span style="color:#666">&lt;</span> l<span style="color:#666">**</span><span style="color:#666">2</span>:
+</span></span><span style="display:flex;"><span>        <span style="color:#008000;font-weight:bold">return</span> jnp<span style="color:#666">.</span>zeros_like(Z)
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">else</span>:
+</span></span><span style="display:flex;"><span>        U, S, Vt <span style="color:#666">=</span> jnp<span style="color:#666">.</span>linalg<span style="color:#666">.</span>svd(Z)
+</span></span><span style="display:flex;"><span>        S <span style="color:#666">-=</span> l
+</span></span><span style="display:flex;"><span>        S <span style="color:#666">*=</span> (S <span style="color:#666">&gt;</span> <span style="color:#666">0</span>)<span style="color:#666">.</span>astype(<span style="color:#008000">int</span>)
+</span></span><span style="display:flex;"><span>        <span style="color:#008000;font-weight:bold">return</span> U <span style="color:#666">@</span> jnp<span style="color:#666">.</span>diag(S) <span style="color:#666">@</span> Vt
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">block_svt</span>(Z, block_size, l):
+</span></span><span style="display:flex;"><span>    <span style="color:#ba2121">&#34;&#34;&#34;
+</span></span></span><span style="display:flex;"><span><span style="color:#ba2121">    Z:              M x N matrix
+</span></span></span><span style="display:flex;"><span><span style="color:#ba2121">    block_size:     m x n block size for partition
+</span></span></span><span style="display:flex;"><span><span style="color:#ba2121">    &#34;&#34;&#34;</span>
+</span></span><span style="display:flex;"><span>    M, N <span style="color:#666">=</span> Z<span style="color:#666">.</span>shape
+</span></span><span style="display:flex;"><span>    m, n <span style="color:#666">=</span> block_size
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    Z_new <span style="color:#666">=</span> jnp<span style="color:#666">.</span>zeros_like(Z)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">for</span> i <span style="color:#a2f;font-weight:bold">in</span> <span style="color:#008000">range</span>(<span style="color:#666">0</span>, M<span style="color:#666">-</span><span style="color:#666">1</span>, m):
+</span></span><span style="display:flex;"><span>        <span style="color:#008000;font-weight:bold">for</span> j <span style="color:#a2f;font-weight:bold">in</span> <span style="color:#008000">range</span>(<span style="color:#666">0</span>, N<span style="color:#666">-</span><span style="color:#666">1</span>, n):
+</span></span><span style="display:flex;"><span>            Z_b <span style="color:#666">=</span> Z[i:i<span style="color:#666">+</span>m, j:j<span style="color:#666">+</span>n]
+</span></span><span style="display:flex;"><span>            Z_b <span style="color:#666">=</span> svt(Z_b, l)
+</span></span><span style="display:flex;"><span>            Z_new <span style="color:#666">=</span> Z_new<span style="color:#666">.</span>at[i:i<span style="color:#666">+</span>m, j:j<span style="color:#666">+</span>n]<span style="color:#666">.</span>set(Z_b)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> Z_new
+</span></span></code></pre></div><h3 id="admm-implementation"><span class="section-number">5.2.</span> ADMM implementation</h3>
+<p>We focus on the setting where we have a <span class="math inline">\(64 \times 64\)</span> matrix and we use log-spaced scales.</p>
+<div class="highlight"><pre tabindex="0" style=";-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">get_lambda</span>(m, n, M, N):
+</span></span><span style="display:flex;"><span>    l <span style="color:#666">=</span> jnp<span style="color:#666">.</span>sqrt(m) <span style="color:#666">+</span> jnp<span style="color:#666">.</span>sqrt(n) <span style="color:#666">+</span> jnp<span style="color:#666">.</span>sqrt(jnp<span style="color:#666">.</span>log(M<span style="color:#666">*</span>N <span style="color:#666">/</span> <span style="color:#008000">max</span>(m,n)))
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> l<span style="color:#666">.</span>astype(jnp<span style="color:#666">.</span>float64)<span style="color:#666">.</span>item()
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">setup</span>(Y, step<span style="color:#666">=</span><span style="color:#666">2</span>):
+</span></span><span style="display:flex;"><span>    M, N <span style="color:#666">=</span> Y<span style="color:#666">.</span>shape
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#408080;font-style:italic"># ceil(max(log2(shapes))) + 1 to give num scales</span>
+</span></span><span style="display:flex;"><span>    L <span style="color:#666">=</span> <span style="color:#008000">int</span>(jnp<span style="color:#666">.</span>ceil(<span style="color:#008000">max</span>(<span style="color:#008000">map</span>(jnp<span style="color:#666">.</span>log2, Y<span style="color:#666">.</span>shape)))) <span style="color:#666">+</span> <span style="color:#666">1</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000">print</span>(<span style="color:#ba2121">&#34;number of scales: &#34;</span>, L)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    block_sizes <span style="color:#666">=</span> [(<span style="color:#008000">min</span>(step<span style="color:#666">**</span>l, M), <span style="color:#008000">min</span>(step<span style="color:#666">**</span>l, N) ) <span style="color:#008000;font-weight:bold">for</span> l <span style="color:#a2f;font-weight:bold">in</span> <span style="color:#008000">range</span>(L)]
+</span></span><span style="display:flex;"><span>    <span style="color:#008000">print</span>(<span style="color:#ba2121">&#34;scale sizes: &#34;</span>, block_sizes)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    lambdas <span style="color:#666">=</span> [get_lambda(m, n, M, N) <span style="color:#008000;font-weight:bold">for</span> (m,n) <span style="color:#a2f;font-weight:bold">in</span> block_sizes]
+</span></span><span style="display:flex;"><span>    <span style="color:#008000">print</span>(<span style="color:#ba2121">&#34;lambdas: &#34;</span>, lambdas)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> block_sizes, lambdas
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style=";-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">get_lambda</span>(m, n, M, N):
+</span></span><span style="display:flex;"><span>    l <span style="color:#666">=</span> jnp<span style="color:#666">.</span>sqrt(m) <span style="color:#666">+</span> jnp<span style="color:#666">.</span>sqrt(n) <span style="color:#666">+</span> jnp<span style="color:#666">.</span>sqrt(jnp<span style="color:#666">.</span>log(M<span style="color:#666">*</span>N <span style="color:#666">/</span> <span style="color:#008000">max</span>(m,n)))
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> l<span style="color:#666">.</span>astype(jnp<span style="color:#666">.</span>float64)<span style="color:#666">.</span>item()
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">setup</span>(Y, step<span style="color:#666">=</span><span style="color:#666">2</span>):
+</span></span><span style="display:flex;"><span>    M, N <span style="color:#666">=</span> Y<span style="color:#666">.</span>shape
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#408080;font-style:italic"># ceil(max(log2(shapes))) + 1 to give num scales</span>
+</span></span><span style="display:flex;"><span>    L <span style="color:#666">=</span> <span style="color:#008000">int</span>(jnp<span style="color:#666">.</span>ceil(<span style="color:#008000">max</span>(<span style="color:#008000">map</span>(jnp<span style="color:#666">.</span>log2, Y<span style="color:#666">.</span>shape)))) <span style="color:#666">+</span> <span style="color:#666">1</span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000">print</span>(<span style="color:#ba2121">&#34;number of scales: &#34;</span>, L)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    block_sizes <span style="color:#666">=</span> [(<span style="color:#008000">min</span>(step<span style="color:#666">**</span>l, M), <span style="color:#008000">min</span>(step<span style="color:#666">**</span>l, N) ) <span style="color:#008000;font-weight:bold">for</span> l <span style="color:#a2f;font-weight:bold">in</span> <span style="color:#008000">range</span>(L)]
+</span></span><span style="display:flex;"><span>    <span style="color:#008000">print</span>(<span style="color:#ba2121">&#34;scale sizes: &#34;</span>, block_sizes)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    lambdas <span style="color:#666">=</span> [get_lambda(m, n, M, N) <span style="color:#008000;font-weight:bold">for</span> (m,n) <span style="color:#a2f;font-weight:bold">in</span> block_sizes]
+</span></span><span style="display:flex;"><span>    <span style="color:#008000">print</span>(<span style="color:#ba2121">&#34;lambdas: &#34;</span>, lambdas)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> block_sizes, lambdas
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">multiscale</span>(Y, block_sizes, lambdas, rho<span style="color:#666">=</span><span style="color:#666">0.5</span>, iters<span style="color:#666">=</span><span style="color:#666">40</span>, verbose<span style="color:#666">=</span><span style="color:#008000;font-weight:bold">False</span>):
+</span></span><span style="display:flex;"><span>    L <span style="color:#666">=</span> <span style="color:#008000">len</span>(block_sizes)
+</span></span><span style="display:flex;"><span>    M, N <span style="color:#666">=</span> Y<span style="color:#666">.</span>shape
+</span></span><span style="display:flex;"><span>    X <span style="color:#666">=</span> jnp<span style="color:#666">.</span>zeros((L, M, N))
+</span></span><span style="display:flex;"><span>    Z <span style="color:#666">=</span> jnp<span style="color:#666">.</span>zeros((L, M, N))
+</span></span><span style="display:flex;"><span>    U <span style="color:#666">=</span> jnp<span style="color:#666">.</span>zeros((L, M, N))
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">for</span> k <span style="color:#a2f;font-weight:bold">in</span> <span style="color:#008000">range</span>(iters):
+</span></span><span style="display:flex;"><span>        <span style="color:#408080;font-style:italic"># X update</span>
+</span></span><span style="display:flex;"><span>        dZU <span style="color:#666">=</span> Z <span style="color:#666">-</span> U
+</span></span><span style="display:flex;"><span>        dY <span style="color:#666">=</span> (Y <span style="color:#666">-</span> jnp<span style="color:#666">.</span>sum(dZU, axis<span style="color:#666">=</span><span style="color:#666">0</span>)) <span style="color:#666">/</span> L
+</span></span><span style="display:flex;"><span>        X <span style="color:#666">=</span> dZU <span style="color:#666">+</span> dY
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>        <span style="color:#408080;font-style:italic"># Z update by layer-wise SVT</span>
+</span></span><span style="display:flex;"><span>        <span style="color:#008000;font-weight:bold">for</span> l, size <span style="color:#a2f;font-weight:bold">in</span> <span style="color:#008000">enumerate</span>(block_sizes):
+</span></span><span style="display:flex;"><span>            Z_l <span style="color:#666">=</span> block_svt(X[l] <span style="color:#666">+</span> U[l], size, lambdas[l] <span style="color:#666">/</span> rho)
+</span></span><span style="display:flex;"><span>            Z <span style="color:#666">=</span> Z<span style="color:#666">.</span>at[l]<span style="color:#666">.</span>set(Z_l)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>        <span style="color:#408080;font-style:italic"># U update</span>
+</span></span><span style="display:flex;"><span>        U <span style="color:#666">=</span> U <span style="color:#666">-</span> Z <span style="color:#666">+</span> X
+</span></span><span style="display:flex;"><span>        timestamp(<span style="color:#ba2121">f</span><span style="color:#ba2121">&#34;done iteration </span><span style="color:#b68;font-weight:bold">{</span>k<span style="color:#666">+</span><span style="color:#666">1</span><span style="color:#b68;font-weight:bold">}</span><span style="color:#ba2121">&#34;</span>) <span style="color:#008000;font-weight:bold">if</span> verbose <span style="color:#008000;font-weight:bold">else</span> <span style="color:#008000;font-weight:bold">None</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> X
+</span></span></code></pre></div><h3 id="test-cases"><span class="section-number">5.3.</span> Test cases</h3>
+<p>We test the algorithm on a particular image of a cat</p>
+<figure>
+  <img src="figs/notebook-3af18125-cb57-407c-b3c1-4cbbf2bad4ee.png" alt="image.png" loading="lazy" decoding="async">
+</figure><p>We convert the image to a grey scale decomposition</p>
+<div class="highlight"><pre tabindex="0" style=";-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">plot_decompositions</span>(Y, X, block_sizes):
+</span></span><span style="display:flex;"><span>    fig, axes <span style="color:#666">=</span> plt<span style="color:#666">.</span>subplots(<span style="color:#666">2</span>, <span style="color:#666">4</span>, figsize<span style="color:#666">=</span>(<span style="color:#666">16</span>, <span style="color:#666">8</span>))
+</span></span><span style="display:flex;"><span>    axes <span style="color:#666">=</span> axes<span style="color:#666">.</span>ravel()
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    axes[<span style="color:#666">0</span>]<span style="color:#666">.</span>matshow(Y, cmap<span style="color:#666">=</span><span style="color:#ba2121">&#39;gray&#39;</span>)
+</span></span><span style="display:flex;"><span>    axes[<span style="color:#666">0</span>]<span style="color:#666">.</span>set_title(<span style="color:#ba2121">&#39;Original&#39;</span>)
+</span></span><span style="display:flex;"><span>    axes[<span style="color:#666">0</span>]<span style="color:#666">.</span>axis(<span style="color:#ba2121">&#39;off&#39;</span>)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">for</span> i <span style="color:#a2f;font-weight:bold">in</span> <span style="color:#008000">range</span>(<span style="color:#008000">len</span>(block_sizes)):
+</span></span><span style="display:flex;"><span>        axes[i<span style="color:#666">+</span><span style="color:#666">1</span>]<span style="color:#666">.</span>matshow(X[i], cmap<span style="color:#666">=</span><span style="color:#ba2121">&#39;gray&#39;</span>)
+</span></span><span style="display:flex;"><span>        axes[i<span style="color:#666">+</span><span style="color:#666">1</span>]<span style="color:#666">.</span>set_title(<span style="color:#ba2121">f</span><span style="color:#ba2121">&#39;</span><span style="color:#b68;font-weight:bold">{</span>block_sizes[i][<span style="color:#666">0</span>]<span style="color:#b68;font-weight:bold">}</span><span style="color:#ba2121">x</span><span style="color:#b68;font-weight:bold">{</span>block_sizes[i][<span style="color:#666">1</span>]<span style="color:#b68;font-weight:bold">}</span><span style="color:#ba2121">&#39;</span>)
+</span></span><span style="display:flex;"><span>        axes[i<span style="color:#666">+</span><span style="color:#666">1</span>]<span style="color:#666">.</span>axis(<span style="color:#ba2121">&#39;off&#39;</span>)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    plt<span style="color:#666">.</span>tight_layout()
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> fig
+</span></span></code></pre></div><div class="highlight"><pre tabindex="0" style=";-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">image_to_jax_array</span>(image_path):
+</span></span><span style="display:flex;"><span>    img <span style="color:#666">=</span> Image<span style="color:#666">.</span>open(image_path)<span style="color:#666">.</span>convert(<span style="color:#ba2121">&#39;L&#39;</span>)
+</span></span><span style="display:flex;"><span>    img <span style="color:#666">=</span> img<span style="color:#666">.</span>resize((<span style="color:#666">64</span>, <span style="color:#666">64</span>), Image<span style="color:#666">.</span>Resampling<span style="color:#666">.</span>LANCZOS)
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> jnp<span style="color:#666">.</span>array(img, dtype<span style="color:#666">=</span>jnp<span style="color:#666">.</span>float64) <span style="color:#666">/</span> <span style="color:#666">255.0</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>Y <span style="color:#666">=</span> image_to_jax_array(<span style="color:#ba2121">&#34;figs/cat.jpg&#34;</span>)
+</span></span><span style="display:flex;"><span>plt<span style="color:#666">.</span>matshow(Y, cmap<span style="color:#666">=</span><span style="color:#ba2121">&#34;gray&#34;</span>), plt<span style="color:#666">.</span>colorbar()
+</span></span></code></pre></div><figure>
+  <img src="figs/notebook-cell-9-output-1.png" alt="Saved notebook output" loading="lazy" decoding="async">
+</figure><div class="highlight"><pre tabindex="0" style=";-moz-tab-size:4;-o-tab-size:4;tab-size:4;-webkit-text-size-adjust:none;"><code class="language-python" data-lang="python"><span style="display:flex;"><span><span style="color:#008000;font-weight:bold">def</span> <span style="color:#00f">plot_decompositions</span>(Y, X, block_sizes):
+</span></span><span style="display:flex;"><span>    fig, axes <span style="color:#666">=</span> plt<span style="color:#666">.</span>subplots(<span style="color:#666">2</span>, <span style="color:#666">4</span>, figsize<span style="color:#666">=</span>(<span style="color:#666">12</span>, <span style="color:#666">6</span>))
+</span></span><span style="display:flex;"><span>    axes <span style="color:#666">=</span> axes<span style="color:#666">.</span>ravel()
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    axes[<span style="color:#666">0</span>]<span style="color:#666">.</span>matshow(Y, cmap<span style="color:#666">=</span><span style="color:#ba2121">&#39;gray&#39;</span>)
+</span></span><span style="display:flex;"><span>    axes[<span style="color:#666">0</span>]<span style="color:#666">.</span>set_title(<span style="color:#ba2121">&#39;Original&#39;</span>)
+</span></span><span style="display:flex;"><span>    axes[<span style="color:#666">0</span>]<span style="color:#666">.</span>axis(<span style="color:#ba2121">&#39;off&#39;</span>)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">for</span> i <span style="color:#a2f;font-weight:bold">in</span> <span style="color:#008000">range</span>(<span style="color:#008000">len</span>(block_sizes)):
+</span></span><span style="display:flex;"><span>        axes[i<span style="color:#666">+</span><span style="color:#666">1</span>]<span style="color:#666">.</span>matshow(X[i], cmap<span style="color:#666">=</span><span style="color:#ba2121">&#39;gray&#39;</span>)
+</span></span><span style="display:flex;"><span>        axes[i<span style="color:#666">+</span><span style="color:#666">1</span>]<span style="color:#666">.</span>set_title(<span style="color:#ba2121">f</span><span style="color:#ba2121">&#39;</span><span style="color:#b68;font-weight:bold">{</span>block_sizes[i][<span style="color:#666">0</span>]<span style="color:#b68;font-weight:bold">}</span><span style="color:#ba2121">x</span><span style="color:#b68;font-weight:bold">{</span>block_sizes[i][<span style="color:#666">1</span>]<span style="color:#b68;font-weight:bold">}</span><span style="color:#ba2121">&#39;</span>)
+</span></span><span style="display:flex;"><span>        axes[i<span style="color:#666">+</span><span style="color:#666">1</span>]<span style="color:#666">.</span>axis(<span style="color:#ba2121">&#39;off&#39;</span>)
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>    plt<span style="color:#666">.</span>tight_layout()
+</span></span><span style="display:flex;"><span>    plt<span style="color:#666">.</span>savefig(<span style="color:#ba2121">f</span><span style="color:#ba2121">&#34;figs/cat_decomp_</span><span style="color:#b68;font-weight:bold">{</span>rho<span style="color:#b68;font-weight:bold">}</span><span style="color:#ba2121">_</span><span style="color:#b68;font-weight:bold">{</span>iters<span style="color:#b68;font-weight:bold">}</span><span style="color:#ba2121">.jpg&#34;</span>, dpi<span style="color:#666">=</span><span style="color:#666">400</span>)
+</span></span><span style="display:flex;"><span>    <span style="color:#008000;font-weight:bold">return</span> fig
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>iters <span style="color:#666">=</span> <span style="color:#666">200</span>
+</span></span><span style="display:flex;"><span>rho <span style="color:#666">=</span> <span style="color:#666">0.5</span>
+</span></span><span style="display:flex;"><span>
+</span></span><span style="display:flex;"><span>block_sizes, lambdas <span style="color:#666">=</span> setup(Y)
+</span></span><span style="display:flex;"><span>X <span style="color:#666">=</span> multiscale(Y, block_sizes, lambdas, rho<span style="color:#666">=</span>rho, iters<span style="color:#666">=</span>iters, verbose<span style="color:#666">=</span><span style="color:#008000;font-weight:bold">True</span>)
+</span></span><span style="display:flex;"><span>fig <span style="color:#666">=</span> plot_decompositions(Y, X, block_sizes)
+</span></span></code></pre></div><figure>
+  <img src="figs/notebook-cell-11-output-0.png" alt="Saved notebook output" loading="lazy" decoding="async">
+</figure>
+</main>
+</article>
+
+</div>
+</body>
+</html>

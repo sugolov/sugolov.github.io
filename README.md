@@ -1,8 +1,6 @@
-# [sugolov.github.io](https://sugolov.github.io/)
+# sugolov.github.io
 
-## Blog utils
+Generated static site. The source, Markdown posts, templates, and publishing script
+live in [sugolov/site-gen](https://github.com/sugolov/site-gen).
 
-To create a post using pandoc, simply run 
-```
-pandoc ~/Documents/obsidian/blog/new.md -s --mathjax --css=../../../styles.css -o blog/posts/new/index.html
-```
+This repository is the output submodule on the site-gen-output branch.

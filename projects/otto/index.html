@@ -1,32 +1,60 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <script async src="https://www.googletagmanager.com/gtag/js?id=G-G6RZ52LK6H"></script>
-    <script>
-    window.dataLayer = window.dataLayer || [];
-    function gtag(){dataLayer.push(arguments);}
-    gtag('js', new Date());
-    gtag('config', 'G-G6RZ52LK6H');
-    </script>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Introduction to the Otto Calculus</title>
-    <link rel="stylesheet" href="../../styles.css">
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.7/MathJax.js?config=TeX-AMS_HTML"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Introduction to the Otto Calculus — Anton Sugolov</title>
+<link rel="canonical" href="https://sugolov.github.io/projects/otto/">
+<link rel="stylesheet" href="/styles.css?v=c7f69caa253edff24f3ec646fb5bb3d5">
+<link rel="stylesheet" href="/blog/blog.css?v=e48b6a0e26678718b6a2b101aa8b8d26">
+<meta property="og:title" content="Introduction to the Otto Calculus">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://sugolov.github.io/projects/otto/">
+
+
+
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    processEscapes: true
+  }
+};
+</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js"></script>
+
+
+
+
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-G6RZ52LK6H"></script>
+<script>
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-G6RZ52LK6H');
+</script>
+
+
+
 </head>
-<body>
-    <a href="../.." class="nav-link">← home</a>
-    
-    <h1>Introduction to the Otto Calculus</h1>
+<body class="themed-page blog-post site-page">
+<div class="site-shell">
+
+<article>
+<header class="article-meta"><h1 class="post-title">Introduction to the Otto Calculus</h1></header>
+<main><a href="../.." class="nav-link">← home</a>
+
+
 
     <h2>0. Background</h2>
     <p>
-        In Fall 2024, I took Prof. Robert McCann's course on <a href="https://www.math.utoronto.ca/mccann/1855/" class="link">Mathematical Problems in Economics</a>. 
+        In Fall 2024, I took Prof. Robert McCann's course on <a href="https://www.math.utoronto.ca/mccann/1855/" class="link">Mathematical Problems in Economics</a>.
         The course focused on developing optimal transport theory, beginning with stable matching, touching on developments in game theory, and ending with regularity of solutions for the monopolist's problem.
         The monopolist's problem is pretty interesting from a classification perspective, since it can be interpreted as a type of clustering (but this is for another time).
         <br><br>
 
-        My final paper for the course was on the Otto calculus; a way to define "gradients with respect to a functional" in the appropriate sense. 
+        My final paper for the course was on the Otto calculus; a way to define "gradients with respect to a functional" in the appropriate sense.
         If we consider the space of all (say \(L^p\) integrable) probability densities, and a particular "measurement" assigned to each density, the Otto calculus
         tells us how to evolve a probability density to maximize the measurement. For example, the entropy-maximizing path is given by solving to the heat equation.
         This might seem believable: in the 1D case, solving the heat equation is just convolving with the heat kernel, which is the Gaussian, and the Gaussian is the entropy maximizing probability distribution (for fixed mean and variance).
@@ -35,25 +63,25 @@
         In this post, we'll discuss the development of Otto calculus, which taken from my final course project <a href="../../files/mat1855.pdf" class="link">(PDF)</a>.
         <br><br>
 
-        In a series of papers, Felix C. Otto introduced a geometric perspective on the normalized solutions of certain PDEs as gradient flows on the space of probability densities. 
-        Given an energy functional, the Otto calculus produces gives a way to produce a PDE, the solutions of which can be interpreted as maximizing flows of the functional in the appropriate sense. 
+        In a series of papers, Felix C. Otto introduced a geometric perspective on the normalized solutions of certain PDEs as gradient flows on the space of probability densities.
+        Given an energy functional, the Otto calculus produces gives a way to produce a PDE, the solutions of which can be interpreted as maximizing flows of the functional in the appropriate sense.
         Rather strikingly, the heat equation can be derived from the Shannon-Boltzmann entropy using this construction.
-        In this post, we survey the necessary prerequisites to Otto's derivation and present Otto's initial results. 
+        In this post, we survey the necessary prerequisites to Otto's derivation and present Otto's initial results.
     </p>
 
     <h2>1. Prerequisites</h2>
-    
+
     <p>
-        We first develop the prerequisites to understand the contributions of Otto. We first provide an overview of the 
-        continuity equation and its relationship to the Eulerian transport formulation, define the Wasserstein metric \(W_p\), 
+        We first develop the prerequisites to understand the contributions of Otto. We first provide an overview of the
+        continuity equation and its relationship to the Eulerian transport formulation, define the Wasserstein metric \(W_p\),
         the space of \(L^p\) probability densities, and describe the Benamou-Brenier representation for the distance \(W_p\).
     </p>
 
     <h3>1.1 Continuity equation</h2>
 
     <p>
-        This fluid mechanics setting for the \(L^2\) Monge-Kantorovich transport problem was originally discussed in the work of Benamou 
-        and Brenier, and motivated the dynamical perspective through the continuity equation. The continuity equation from physics 
+        This fluid mechanics setting for the \(L^2\) Monge-Kantorovich transport problem was originally discussed in the work of Benamou
+        and Brenier, and motivated the dynamical perspective through the continuity equation. The continuity equation from physics
         describes the evolution of a quantity whose total mass is preserved:
         \[
             \frac{d}{dt} \rho_t + \text{div}(\rho_t v_t) = 0
@@ -61,10 +89,10 @@
     </p>
 
     <p>
-        In the above, \(\rho_t(x)\) is a measure that evolves in \(t\) by a time dependent vector field \(v_t(x)\) such that the total mass 
+        In the above, \(\rho_t(x)\) is a measure that evolves in \(t\) by a time dependent vector field \(v_t(x)\) such that the total mass
         \(\int \rho_t = 1\) is conserved under flow by \(v_t\). In simple language, the continuity equation ensures that \(\rho_t\)
-        remains a probability measure when pushed around by \(v_t\). The continuity equation is suited for transport in the Eulerian 
-        formalism, in which the transport model is described through its density and velocity in time. 
+        remains a probability measure when pushed around by \(v_t\). The continuity equation is suited for transport in the Eulerian
+        formalism, in which the transport model is described through its density and velocity in time.
         For an initial \(\rho_0\), the Eulerian formalism aims to describe  transport through the solution of the ODE given by
         \[
             \begin{cases}
@@ -73,11 +101,11 @@
             \end{cases}
         \]
 
-    
+
     </p>
 
     <p>
-        Evolving individual points with \(Y_t(x) = y_x(t)\), the measure at time \(t\) is given by \(\rho_t = (Y_t)_\# \rho_0\). 
+        Evolving individual points with \(Y_t(x) = y_x(t)\), the measure at time \(t\) is given by \(\rho_t = (Y_t)_\# \rho_0\).
         For this formalism to preserve mass, \(\rho_t\) and \(v_t\) must together solve the continuity equation.
         <div class="definition">
             <div class="definition-title">Definition 1: Solution to Continuity Equation</div>
@@ -85,7 +113,7 @@
             A family of pairs of measures and vector fields \((\rho_t, v_t)\) for \(t \in [0,1]\) satisfying \(v_t \in L^1(\rho_t; \mathbb{R}^d)\) and \(\int_0^T \|v_t\|_{L_1(\rho_t)} \, dt < \infty\) solves the continuity equation in the:</p>
             <p><strong>distributional</strong> sense if for every test function \(\phi \in C_c^1([0,1] \times \overline{\Omega})\)
             \[
-                \int_0^T \int_\Omega \frac{d}{dt} \phi\, d\rho_t\, dt + \int_0^T \int_\Omega \nabla \phi \cdot v_t\, d\rho_t\, dt = 0 
+                \int_0^T \int_\Omega \frac{d}{dt} \phi\, d\rho_t\, dt + \int_0^T \int_\Omega \nabla \phi \cdot v_t\, d\rho_t\, dt = 0
             \]</p>
             <p>and in the <strong>weak</strong> sense if for every \(\psi \in C_c^1(\overline{\Omega})\), \(t \mapsto \int \psi \, d\rho_t\) is abs. continuous in \(t\), and for a.e. \(t\),
             \[
@@ -97,9 +125,9 @@
     <h3>1.2 Wasserstein metric \(W_p\) and the space \(\mathcal{P}_p(\mathbb{R}^d)\)</h2>
 
     <p>
-        For the sake of summary, we focus on the case of \(\mathbb{R}^d\). 
-        Consider the transport problem for probability measures on \(\Omega\) with cost \(c_p(x,y) = |x-y|^p\) 
-        for \(p \in [1, \infty)\). We restrict our attention to the space of measures where the cost \(c_p\) is finite, 
+        For the sake of summary, we focus on the case of \(\mathbb{R}^d\).
+        Consider the transport problem for probability measures on \(\Omega\) with cost \(c_p(x,y) = |x-y|^p\)
+        for \(p \in [1, \infty)\). We restrict our attention to the space of measures where the cost \(c_p\) is finite,
         which are those with finite \(L^p\) norm:
         \[
             \mathcal{P}_p(\Omega) = \left\{ \mu \in \mathcal{P}(\Omega) \, \Big| \, \int_\Omega |x|^p d\mu < \infty\right\}
@@ -107,7 +135,7 @@
     </p>
 
     <p>
-        Note that \(p < q \implies \mathcal{P}_p(\Omega) \subset \mathcal{P}_q(\Omega)\). 
+        Note that \(p < q \implies \mathcal{P}_p(\Omega) \subset \mathcal{P}_q(\Omega)\).
         The Wasserstein distance \(W_p\) defines a metric on \(\mathcal{P}_p(\Omega)\) associated with the minimal transport cost with \(c_p\):
         \[
             W_p(\mu, \nu) = \min \left\{ \int_{\Omega \times \Omega} |x - y|^p \, d\gamma \, \Big| \, \gamma \in \Pi(\mu, \nu) \right\}^{1/p}
@@ -142,8 +170,8 @@
     </p>
 
     <p>
-        The absolute continuity of \(\mu_t\) is equivalent to the existence of a vector field \(v_t\) so that \((\mu_t, v_t)_t\) 
-        solve the continuity equation. This is quite significant, since we can identify curves with certain properties as solutions to a 
+        The absolute continuity of \(\mu_t\) is equivalent to the existence of a vector field \(v_t\) so that \((\mu_t, v_t)_t\)
+        solve the continuity equation. This is quite significant, since we can identify curves with certain properties as solutions to a
         PDE, which is what was noticed by Otto in his original construction. The equivalence of the two conditions is formally presented in the following theorem in generality, and is
         originally due to L. Ambrosio.
         <div class="theorem">
@@ -159,9 +187,9 @@
     <h3>1.4 The Benamou-Brenier Formula</h3>
 
     <p>
-        Consider \(\mathbb{W}_2\) (straying from general \(p\)) for the purpose of demonstration. 
-        Earlier we discussed the Eulerian transport perspective and the evolution of a measure by a vector field, 
-        which satisfies the continuity equation. The <strong>quadratic action</strong> for a measure 
+        Consider \(\mathbb{W}_2\) (straying from general \(p\)) for the purpose of demonstration.
+        Earlier we discussed the Eulerian transport perspective and the evolution of a measure by a vector field,
+        which satisfies the continuity equation. The <strong>quadratic action</strong> for a measure
         \(\mu \in \mathcal{P}_2(\mathbb{R}^n)\) and a measurable vector field \(v : \mathbb{R}^n \to \mathbb{R}^n\) is defined as:
         \[
             \mathcal{A}(v, \mu) = \int_{\mathbb{R}^n} \|v\|^2 \, d\mu = \|v\|_{L^2(\mu)}
@@ -171,7 +199,7 @@
     <p>
         The <strong>Benamou-Brenier Formula</strong> is a representation theorem, showing for \(\mu_0, \mu_1 \in \mathcal{P}_2(\mathbb{R}^n)\), the curves \(\mu_t\) minimizing the transport cost \(W_2(\mu_0, \mu_1)\) must be solutions to the continuity equation \((\mu_t, v_t)_t\):
         \[
-            W_2^2(\mu_0, \mu_1) 
+            W_2^2(\mu_0, \mu_1)
             = \min \left\{ \int_0^1 \|v_t\|_{L^2(\mu_t)} \, dt \;\Big|\; \frac{d}{dt} \mu_t + \text{div}(v_t\mu_t) = 0 \text{ in } (0,1) \times \mathbb{R}^n \right\}
         \]
     </p>
@@ -191,9 +219,9 @@
 
     <p>
         In his 1998 paper "The geometry of dissipative evolution
-        equations: the porous medium equation", F. Otto constructs the weak solution of the porous medium equation as the 
-        gradient flow of a particular energy functional. The construction proceeds through identifying "tangent functions" 
-        on the space of probability densities, which are identified by solving the continuity equation.    
+        equations: the porous medium equation", F. Otto constructs the weak solution of the porous medium equation as the
+        gradient flow of a particular energy functional. The construction proceeds through identifying "tangent functions"
+        on the space of probability densities, which are identified by solving the continuity equation.
     </p>
 
     <h3>2.1 The Geometry of the Porous Medium Equation</h3>
@@ -210,7 +238,7 @@
         \[
             \frac{\partial}{\partial t}\rho = - \nabla E(\rho)
         \]
-        is called the gradient flow on \(M\) generated by \(E\). Crucially, we can identify tangent vectors 
+        is called the gradient flow on \(M\) generated by \(E\). Crucially, we can identify tangent vectors
         \(s \in T_\rho M\) with their co-tangent vectors through the metric tensor \(g\):
         \[
             g(\nabla E, s) = dE\, (s)
@@ -225,7 +253,7 @@
         We work to extend this to the case of functions \(\rho : \mathbb{R}^d \to \mathbb{R}\) by considering:
         \[
             M = \left\{\rho \, \Big| \, \rho \geq 0, \, \int \rho = 1\right\}
-            \quad 
+            \quad
             T_\rho M = \left\{s \, \Big| \, \int s = 0\right\}
         \]
     </p>
@@ -233,7 +261,7 @@
     <p>
         We define the metric tensor \(g_\rho\). First, identify tangent space of functions \(s\) with functions \(p\) coupled with \(\rho\) heuristically through the continuity equation:
         \[
-            T_\rho M 
+            T_\rho M
             \cong \left\{ p : \mathbb{R}^d \to \mathbb{R} \, \Big| \,    - \text{div}(\rho\nabla p) = s        \right\}
         \]
     </p>
@@ -242,10 +270,10 @@
         With this identification, define:
         \[
             g_\rho (s_1, s_2)
-            = \int \rho\,  \nabla p_1 \cdot \nabla p_2 
+            = \int \rho\,  \nabla p_1 \cdot \nabla p_2
             =\int s_1 p_2
         \]
-        where the second equality holds after integrating by parts. The functional \(E\) associated with the 
+        where the second equality holds after integrating by parts. The functional \(E\) associated with the
         porous medium equation is defined as:
         \[
             E(\rho)
@@ -299,14 +327,14 @@
     <h3>2.2 Wasserstein Gradient Flows</h3>
 
     <p>
-        We now consider a general energy function \(E : \mathcal{P}_2(\mathbb{R}^d) \to (-\infty, \infty]\). Suppose \(\mu_t\) is a gradient flow. 
-        The key connection to the space \(\mathbb{W}_p\) is that this must be an absolutely continuous curve with metric derivative in \(L^2\). 
+        We now consider a general energy function \(E : \mathcal{P}_2(\mathbb{R}^d) \to (-\infty, \infty]\). Suppose \(\mu_t\) is a gradient flow.
+        The key connection to the space \(\mathbb{W}_p\) is that this must be an absolutely continuous curve with metric derivative in \(L^2\).
         By our previous theorem, \(\mu_t\) satisfies the continuity equation:
         \[
-            \frac{\partial}{\partial t} \mu_t + \text{div}(v_t \mu_t) = 0 
+            \frac{\partial}{\partial t} \mu_t + \text{div}(v_t \mu_t) = 0
         \]
-        for some \(\|v_t\|_{L^2(\mu_t)} \in L^1_\text{loc}(0,\infty)\). 
-        If it were possible to compute the gradient of \(E\) in the appropriate way, 
+        for some \(\|v_t\|_{L^2(\mu_t)} \in L^1_\text{loc}(0,\infty)\).
+        If it were possible to compute the gradient of \(E\) in the appropriate way,
         the gradient flow condition \(v_t = - \nabla^W E(\mu_t)\) would allow us to express the continuity equation as:
         \[
             \frac{\partial}{\partial t} \mu_t = \text{div}(\nabla^W E(\mu_t) \mu_t)
@@ -426,13 +454,13 @@
     <h3>2.4 Application: Statistical Learning</h3>
 
     <p>
-        The applications of Otto calculus have given rise to recent interesting tools for the analysis of sampling algorithms in generative models. 
-        The flow of maximizing an information functional is a key interpretation for the evolution of points in a generative model. 
+        The applications of Otto calculus have given rise to recent interesting tools for the analysis of sampling algorithms in generative models.
+        The flow of maximizing an information functional is a key interpretation for the evolution of points in a generative model.
         This is possible since many algorithms employ a discretized version of Langevin Monte Carlo, which parametrizes a potential function \(V\) over empirical data and samples with the dynamics outlined above.
     </p>
 
     <p>
-        To demonstrate this, we can examine the relationship to the KL-divergence with a target density. 
+        To demonstrate this, we can examine the relationship to the KL-divergence with a target density.
         The KL-divergence is a statistical functional which measures the difference in information between two distributions, namely \(P, P^*\) with densities \(\rho, \rho^*\):
         \[
             D_\text{KL}(P \,\|\, P^*) = \int \rho \log \left(\frac{\rho}{\rho^*}\right)
@@ -451,7 +479,7 @@
     </p>
 
     <p>
-        In particular, we arrive at the Fokker-Planck form discussed earlier. 
+        In particular, we arrive at the Fokker-Planck form discussed earlier.
         The gradient flow structure of this equation suggests that sampling points through Langevin Monte Carlo maximizes the speed of convergence to an equilibrium. The tools of Otto calculus can be used to state and prove certain inequalities about the speed of convergence of sampling, in particular the exponential convergence of Langevin Monte Carlo.
     </p>
 
@@ -461,10 +489,10 @@
         In this project, we surveyed the development of Otto Calculus: a machine which converts maximizing flows of functionals into solutions of
          PDEs using geometric ideas. We can deduce some properties about the solutions of PDEs with this interpretation of the functional. Additionally,
          we can understand the structure of sampling algorithms and stochastic processes whose measures correspond to flows in some functional.
-         The line of work by Sinho Chewi (<a href="https://chewisinho.github.io/main.pdf" class="link">link to book</a>) makes Otto Calculus directly 
+         The line of work by Sinho Chewi (<a href="https://chewisinho.github.io/main.pdf" class="link">link to book</a>) makes Otto Calculus directly
          useful as a theoretical framework for modern diffusion and generative modeling. Overall, I think the connections between machine learning, optimal transport,
-         and calculus of variations are extremely interesting, especially in generative modeling. Can sampling algorithms be said to be optimal, due to implementing 
-         a quickly converging process? Can we design functionals to create a process of a particular kind? 
+         and calculus of variations are extremely interesting, especially in generative modeling. Can sampling algorithms be said to be optimal, due to implementing
+         a quickly converging process? Can we design functionals to create a process of a particular kind?
     </p>
 
     <div class="resources">
@@ -508,8 +536,9 @@
             </li>
         </ul>
     </div>
+</main>
+</article>
 
-
-
+</div>
 </body>
 </html>
